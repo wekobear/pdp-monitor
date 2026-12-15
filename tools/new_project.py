@@ -18,7 +18,7 @@ if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*',args
 cfg = json.loads((source/'config/schedule.json').read_text(encoding='utf-8'))
 cfg.update(repo=args.repo, campaigns=[])
 target.mkdir(parents=True)
-for pattern in ('.gitignore','.gitattributes','README.md','AI_START.md','requirements.txt',
+for pattern in ('.gitignore','.gitattributes','README.md','AI_START.md','AGENTS.md','requirements.txt',
                 'config/products.json','manual/SOP.md','manual/visitor-check.md','manual/workflow.*',
                 'tools/*.py','tools/capture.mjs','frontend/*.jsx','frontend/*.css',
                 'frontend/*.mjs','frontend/*.sh','frontend/README.md',

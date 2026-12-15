@@ -89,11 +89,31 @@ def calendar(start,end):
                 add(date(year,m,day),'常规采集')
     return dict(repo=cfg['repo'],plan={'items':items},calendar=[dict(date=d.isoformat(),reasons=days[d]) for d in sorted(days)])
 
+def run_id(doc):
+    """Private raw record -> immutable public key. Keep the original baseline intact."""
+    dt=datetime.fromisoformat(doc['end'])
+    need(dt.utcoffset()==timedelta(hours=8),'轮次结束时间须带 +08:00')
+    if doc.get('mode')=='配重版基线复核':
+        return dt.date().isoformat()
+    return dt.strftime('%Y-%m-%d-%H%M%S')
+
+def row_id(row):
+    return row.get('runId',row['date'])
+
+def manual(parent,now):
+    need(parent!=ROOT and ROOT not in parent.parents,'手动轮次必须保存在公开仓库外')
+    folder=parent/now.strftime('%Y-%m-%d %H%M%S 手动采集')
+    need(not folder.exists(),'同一秒已有目录，请检查本次任务，不要覆盖')
+    folder.mkdir(parents=True)
+    (folder/'jobs').mkdir()
+    put(folder/'触发.json',encode(dict(mode='手动采集',requestedAt=now.isoformat(timespec='seconds'))))
+    return folder
+
 def due(now):
     today=now.date()
     days=calendar(today,today.year+1)['calendar']
     reason=next((d['reasons'] for d in days if d['date']==today.isoformat()),[])
-    done=(DATA/today.isoformat()/'snapshot.json').is_file()
+    done=any(read(f).get('mode')!='手动采集' for f in DATA.glob(today.isoformat()+'*/snapshot.json'))
     return dict(date=today.isoformat(),reasons=reason,complete=done,due=bool(reason and not done and now.hour>=9),
                 next=next((d for d in days if d['date']>today.isoformat() or (d['date']==today.isoformat() and not done and now.hour<9)),None))
 
@@ -195,7 +215,10 @@ def draft(folder):
             item['images'][view]=row.get('images',{})
             item['verified'][view]=[]
         items.append(item)
-    put(dest,encode(dict(end=(read(manifest).get('end') if manifest.is_file() else None) or datetime.now(TZ).isoformat(timespec='seconds'),market='US',currency='USD',
+    trigger=folder/'触发.json'
+    mode=read(trigger)['mode'] if trigger.is_file() else '计划采集'
+    need(mode in ('计划采集','手动采集'),'未知触发方式')
+    put(dest,encode(dict(mode=mode,end=(read(manifest).get('end') if manifest.is_file() else None) or datetime.now(TZ).isoformat(timespec='seconds'),market='US',currency='USD',
                          signed_in=False,browser='Ego Lite',products=items)))
     create_review(folder,read(dest)['end'][:10],items)
     print('已生成待复核.json 和公开结论.json，复核后再导入。')
@@ -223,13 +246,29 @@ def import_run(file,prior):
     need(dt.utcoffset()==timedelta(hours=8),'end 必须是北京时间并标明 +08:00')
     day=dt.date().isoformat()
     need(dt.date()<=datetime.now(TZ).date(),'不能将未来日期写成已采集')
-    need(not prior or day>prior[-1]['date'],'日期已存在或早于最后一轮，请检查后重试发布，不重复导入')
+    key=run_id(doc)
+    mode=doc.get('mode','计划采集')
+    need(mode in ('手动采集','计划采集','配重版基线复核'),'未知触发方式')
+    trigger=file.parent/'触发.json'
+    if trigger.exists():
+        info=read(trigger)
+        need(info['mode']==mode,'触发方式与本轮原始记录不一致')
+        if info.get('requestedAt'):
+            need(dt>=datetime.fromisoformat(info['requestedAt']),'采集结束时间早于手动请求')
+    need(not prior or key>row_id(prior[-1]),'本轮已存在或早于最后一轮，检查回执后恢复，不重复导入')
+    if prior and prior[-1]['date']==day:
+        need(dt.strftime('%H:%M:%S')>prior[-1]['time'],'本轮时间早于已归档记录')
+    if mode!='手动采集':
+        need(not any(r['date']==day and r.get('mode')!='手动采集' for r in prior),'当日计划已执行，额外采集请使用手动入口')
     refs=inputs()
     need(len(doc['products'])==len(refs),'商品列表不完整')
     pending={}
     scheduled=next((d['reasons'] for d in calendar(dt.date(),dt.year)['calendar'] if d['date']==day), [])
     run=dict(date=day,time=dt.strftime('%H:%M'),folder='data/'+day,market='US',currency='USD',signed_in=False,browser='Ego Lite',
              reasons=['首轮基线'] if not prior else scheduled or ['定期采集'],items=[],valid=0,issues=[],changes=[])
+    if key!=day:
+        run.update(runId=key,mode=mode,folder='data/'+key,time=dt.strftime('%H:%M:%S'))
+        if mode=='手动采集':run['reasons']=['手动采集']
     for i,(src,ref) in enumerate(zip(doc['products'],refs)):
         pid=ref['id']
         need(all(src[k]==ref[k] for k in IDENTITY if k!='url') and src['url'].split('?')[0]==ref['url'],'规格或控件不一致，请另建基线')
@@ -274,6 +313,8 @@ def import_run(file,prior):
             previous=prior[-1]['items'][i]
             for k in ['price','priceAsOf','cross','offer','raw','short','conditions','feature','popup']:
                 p[k]=previous[k]
+        if key!=day:
+            p['priceRunId']=key if any('默认' in st for st in p['verified'].values()) else previous.get('priceRunId',previous['priceAsOf'])
         if any('交互后' in st for st in p['verified'].values()):need(p['after'],'缺少交互结果')
         run['valid']+=p['valid']
         run['items'].append(p)
@@ -289,30 +330,39 @@ def compare(prior,run):
             for k,(label,img) in FIELDS.items():
                 state='交互后' if k=='after' else '默认'
                 if state not in p['verified'][v] or img not in p['images'][v]:continue
-                old=next((r['items'][i] for r in reversed(prior) if state in r['items'][i]['verified'][v] and img in r['items'][i]['images'][v] and r['items'][i][k]!='未验证'),None)
-                if not old or p[k]=='未验证' or old[k]==p[k]:continue
+                source=next((r for r in reversed(prior) if state in r['items'][i]['verified'][v] and img in r['items'][i]['images'][v] and r['items'][i][k]!='未验证'),None)
+                if not source:continue
+                old=source['items'][i]
+                stamp=source['date']+(' '+source['time'] if 'runId' in source else '')
+                if p[k]=='未验证' or old[k]==p[k]:continue
                 if k in ('price','cross') and p[k].replace(',','')==old[k].replace(',',''):continue
                 if k=='popup' and not (old[k] and p[k]):continue
                 if k=='raw' and (old['offer']!=p['offer'] or old['conditions']!=p['conditions']):continue
                 if k=='conditions' and old['offer']!=p['offer']:continue
                 key=(p['id'],label,old[k],p[k])
-                event=events.setdefault(key,dict(id=p['id'],label=label,old=old[k] or '未展示',new=p[k] or '未展示',fromDate=old['asof'],pairs=[]))
-                event['pairs'].append(dict(view=v,fromDate=old['asof'],old=old['images'][v][img],new=p['images'][v][img]))
+                event=events.setdefault(key,dict(id=p['id'],label=label,old=old[k] or '未展示',new=p[k] or '未展示',fromDate=stamp,pairs=[]))
+                event['pairs'].append(dict(view=v,fromDate=stamp,old=old['images'][v][img],new=p['images'][v][img]))
     return list(events.values())
 
 def log(row):
     out=io.StringIO()
     writer=csv.writer(out,lineterminator='\n')
-    writer.writerow(['日期','时间 UTC+8','商品','型号','规格','变体','视口','合格状态','标价 USD','价格日期','划线价 USD','公开优惠','优惠条件','功能','交互结果','缺项','商品网址'])
+    writer.writerow(['日期','时间 UTC+8','商品','型号','规格','变体','视口','合格状态','标价 USD','价格日期','划线价 USD','公开优惠','优惠条件','功能','交互结果','缺项','商品网址']+(['触发方式','价格来源轮次'] if 'runId' in row else []))
     for p in row['items']:
         for v,states in p['verified'].items():
             link=p['url']+('?variant='+p['sku'] if p['id'] in ('MERACH','FED') and p['sku'].isdigit() else '')
             line=[row['date'],row['time'],p['brand'],p['model'],p['spec'],"'"+p['sku'],v,' / '.join(states) or '未验证',p['price'],p['priceAsOf'],p['cross'],p['offer'],p['conditions'],p['feature'],p['after'],p['reason'],link]
+            if 'runId' in row:line.extend([row['mode'],p['priceRunId']])
             writer.writerow(["'"+s if re.match(r'^\s*[=+@-]',s) else s for s in line])
     return out.getvalue().encode('utf-8-sig')
 
 def snapshots():
-    return [read(f) for f in sorted(DATA.glob('????-??-??/snapshot.json'))]
+    rows=[]
+    for f in sorted(DATA.glob('*/snapshot.json'),key=lambda path:path.parent.name):
+        row=read(f)
+        need(f.parent.name==row_id(row),'快照目录和轮次编号不一致')
+        rows.append(row)
+    return rows
 
 def generate(rows,check=False):
     need(rows,'没有可用快照')
@@ -320,8 +370,18 @@ def generate(rows,check=False):
     seen=set()
     for n,r in enumerate(rows):
         d=date.fromisoformat(r['date'])
-        need(r['folder']=='data/'+d.isoformat() and (not n or r['date']>rows[n-1]['date']),'快照日期异常')
+        key=row_id(r)
+        need(r['folder']=='data/'+key and (not n or key>row_id(rows[n-1])),'快照轮次异常')
+        if 'runId' in r:
+            clock=datetime.strptime(r['time'],'%H:%M:%S')
+            need(key==d.isoformat()+'-'+clock.strftime('%H%M%S') and r['mode'] in ('手动采集','计划采集'),'快照时间或触发方式异常')
+            if r['mode']=='计划采集':
+                need(not any(x['date']==r['date'] and x.get('mode')!='手动采集' for x in rows[:n]),'计划重复')
+            for i,p in enumerate(r['items']):
+                expected=key if any('默认' in state for state in p['verified'].values()) else next((row_id(x) for x in reversed(rows[:n]) if any('默认' in st for st in x['items'][i]['verified'].values())),None)
+                need(expected and p.get('priceRunId')==expected and p['priceAsOf']==expected[:10],'价格来源轮次异常')
         need(len(r['items'])==len(ref) and r['changes']==compare(rows[:n],r),'变化记录不可复现')
+        if 'runId' in r:need('review' in r,'每次正式采集都需附本轮结论')
         if 'review' in r:validate_review(r['review'],r)
         imgs=set()
         for p,prod in zip(r['items'],ref):
@@ -355,17 +415,20 @@ def generate(rows,check=False):
         for f in ['index.html','.nojekyll','assets/dashboard.css','assets/dashboard.js','assets/merach.svg','assets/icon.svg']:
             need((SITE/f).is_file(),'缺少网页资源 '+f)
     else:put(HISTORY,body)
-    print('记录',len(rows),'轮，最新',rows[-1]['date'],'合格',rows[-1]['valid'],'项，变动',len(rows[-1]['changes']),'条，证据共',len(seen),'张，版本',version)
+    print('记录',len(rows),'轮，最新',row_id(rows[-1]),'合格',rows[-1]['valid'],'项，变动',len(rows[-1]['changes']),'条，证据共',len(seen),'张，版本',version)
 
 def main():
     ap=argparse.ArgumentParser()
     cmd=ap.add_subparsers(dest='op',required=True)
     for op in ['check','build','due']:cmd.add_parser(op)
+    cmd.add_parser('manual',help='创建独立的手动轮次目录，后续由主 Agent 完成采集和发布').add_argument('parent',type=Path)
     cmd.add_parser('draft').add_argument('folder',type=Path)
     imp=cmd.add_parser('import-run')
     imp.add_argument('record',type=Path)
     imp.add_argument('--reviewed',action='store_true',help='已逐项核对站点、变体、文本与图片的公开范围')
     args=ap.parse_args()
+    if args.op=='manual':
+        print(manual(args.parent.expanduser().resolve(),datetime.now(TZ)));return
     if args.op=='due':
         print(json.dumps(due(datetime.now(TZ)),ensure_ascii=False));return
     if args.op=='draft':

@@ -15,7 +15,7 @@
 
 ## 先看结果
 
-网页顶部按日期展示「本轮结论」。展开**价格竞争力**看各款单机标价和适用条件，展开**购买体验**看选版、套餐与价格同步的对照图，展开**渠道价格**核对官网、Amazon、Walmart 的同款记录。Amazon 与 Walmart 仅由用户本人手动截图，AI 不访问平台。无新图不填报价，没有前次可比记录不判断涨跌。用户原图不上传。查看 [手动截图和 AI 读图指令](manual/visitor-check.md)。
+网页顶部按所选轮次展示「本轮结论」。展开**价格竞争力**看各款单机标价和适用条件，展开**购买体验**看选版、套餐与价格同步的对照图，展开**渠道价格**核对官网、Amazon、Walmart 的同款记录。Amazon 与 Walmart 仅由用户本人手动截图，AI 不访问平台。无新图不填报价，没有前次可比记录不判断涨跌。用户原图不上传。查看 [手动截图和 AI 读图指令](manual/visitor-check.md)。
 
 完整解压后双击 `docs/index.html`。页面可以离线回看历史、查看价格、切换手机和桌面截图、导出 CSV。保留整个 `docs` 目录。首轮建立基线，之后的变动才有前后证据。某项缺失时，页面标注缺项与价格所属日期。
 
@@ -31,12 +31,19 @@ python3 -B tools/monitor.py build
 python3 -B tools/monitor.py due
 ```
 
+## 临时加采
+
+在配置好工具的 AI 会话里直接说 **「今天跑一轮监控」** 或 **「再跑一轮 P16 监控」**。主 Agent 立即按 [手动入口](AI_START.md#临时执行一轮) 完成四款官网采集、逐图核验、差异分析、渠道读图、结论、归档和已授权的发布。无需等到 09:00。即使当天已有计划记录，也新增独立轮次。重复检查进度或恢复失败的发布时沿用原轮次。
+
+看板的轮次选择器会列出同一天的多次记录，分别查看截图、结论和 CSV。手动采集不改变后续的日程，官网无变化也要留档。Amazon 和 Walmart 只用用户新提供的手动截图，不访问渠道网站。
+
 ## 一轮如何执行
 
 ```mermaid
 flowchart TD
     D{北京时间 09:00 是否命中} -->|未命中或已完成| S[结束]
-    D -->|同日合并| R[主 Agent 创建私有轮次目录]
+    D -->|同日计划合并| R[主 Agent 创建私有轮次目录]
+    U[用户明确要求现在跑一轮] -->|立即独立记录| R
     R --> M[主 Agent · MERACH]
     R --> F[子 Agent · FED]
     R --> K[子 Agent · Mikolo]
@@ -50,7 +57,7 @@ flowchart TD
     A --> P[一次提交到 main 并核验 Pages]
 ```
 
-每月 1 日、15 日固定采集。需要加采时，按活动**上线前 15 个自然日、上线当天**执行，多个原因同日只采一次。公开样例仅含常规日期。内部日历请放在仓库外，由本机调度器判断。公开档期可写进 [config/schedule.json](config/schedule.json) 的 `campaigns` 数组，例如 `[{"name":"演示活动","launch":"2028-03-01"}]`。修改后运行 `build`，这会把日历一起写入网页。
+每月 1 日、15 日固定采集。需要加采时，按活动**上线前 15 个自然日、上线当天**执行，多个计划原因同日只采一次，手动要求单独执行。公开样例仅含常规日期。内部日历请放在仓库外，由本机调度器判断。公开档期可写进 [config/schedule.json](config/schedule.json) 的 `campaigns` 数组，例如 `[{"name":"演示活动","launch":"2028-03-01"}]`。修改后运行 `build`，这会把日历一起写入网页。
 
 GitHub Pages 只展示静态结果。定时任务需在有 Ego Lite、文件权限和 GitHub 推送权限的机器上运行，每天北京时间 09:00 先检查日期。任务提示词、工具要求、各 Agent 的命令、失败恢复见 [AI_START.md](AI_START.md)。下载 ZIP 不会获得原作者的定时任务或登录状态。
 
@@ -71,7 +78,7 @@ python3 -B tools/new_project.py ../my-monitor --repo OWNER/my-monitor
 |---|---|
 | [manual/SOP.md](manual/SOP.md) · [流程图](manual/workflow.png) · [编辑源文件](manual/workflow.json) | 采集、对比和交接标准 |
 | [tools](tools) | 采集、合并、复核导入、重建、增量发布及上线校验 |
-| [docs/data](docs/data) | 每日快照和双端 CSV，保留原有日期 |
+| [docs/data](docs/data) | 逐轮快照和双端 CSV，保留日期与时间 |
 | [docs/evidence](docs/evidence) | 经复核的局部 WebP，按 SHA-256 去重 |
 | [docs/assets](docs/assets) | 看板、品牌素材与可离线读取的历史索引 |
 

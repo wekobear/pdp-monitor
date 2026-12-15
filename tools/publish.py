@@ -1,4 +1,4 @@
-"""Publish daily PDP records from a clone and verify the public GitHub Pages bytes."""
+"""Publish new PDP runs from a clone and verify the selected run on GitHub Pages."""
 import argparse
 import hashlib
 import json
@@ -14,7 +14,8 @@ from pathlib import Path
 
 
 HISTORY = "docs/assets/history.js"
-RECORD = re.compile(r"docs/data/(\d{4}-\d{2}-\d{2})/(snapshot\.json|log\.csv)")
+RUN_ID = r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-(?:[01][0-9]|2[0-3])[0-5][0-9][0-5][0-9])?"
+RECORD = re.compile(r"docs/data/(" + RUN_ID + r")/(snapshot\.json|log\.csv)")
 IMAGE = re.compile(r"docs/evidence/([a-f0-9]{64})\.webp")
 ENV = dict(os.environ, GH_HOST="github.com", GH_PROMPT_DISABLED="1",
            GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
@@ -77,9 +78,11 @@ def changes():
         if not row:
             continue
         state, path = row[:2], row[3:]
+        record = RECORD.fullmatch(path)
         allowed = (state in {" M", "M ", "MM"} if path == HISTORY else
-                   state in {"??", "A ", "AM", " A"} and (RECORD.fullmatch(path) or IMAGE.fullmatch(path)))
-        require(allowed, "存在非每日增量、删除或旧记录修改，请先单独处理")
+                   state in {"??", "A ", "AM", " A"} and
+                   ((record and len(record[1]) > 10) or IMAGE.fullmatch(path)))
+        require(allowed, "存在非轮次增量、删除或旧记录修改，请先单独处理")
         file = Path.cwd() / path
         require(file.is_file() and file.resolve() == file, "增量只允许普通文件")
         paths.append(path)
@@ -91,7 +94,7 @@ def audit(raw):
     fields = raw.rstrip("\0").split("\0")
     require(len(fields) % 2 == 0, "无法核对 Git 文件清单")
     paths = set()
-    days = {}
+    runs = {}
     for info, path in zip(fields[::2], fields[1::2]):
         before, after, _, _, status = info.split()
         data = RECORD.fullmatch(path)
@@ -99,12 +102,14 @@ def audit(raw):
                  (data or IMAGE.fullmatch(path)) and status == "A" and before == ":000000")
         require(valid and after == "100644", "待推送记录含非白名单路径、非普通文件或历史覆盖")
         if data:
-            day = date.fromisoformat(data[1]).isoformat()
-            days.setdefault(day, set()).add(data[2])
+            key = data[1]
+            date.fromisoformat(key[:10])
+            require(len(key) > 10, "新增轮次目录须包含北京时间时分秒")
+            runs.setdefault(key, set()).add(data[2])
         paths.add(path)
-    require(HISTORY in paths and days and all(len(files) == 2 for files in days.values()),
-            "每日增量须同时包含历史索引、当日 snapshot.json 和 log.csv")
-    return paths, sorted(days)
+    require(HISTORY in paths and runs and all(len(files) == 2 for files in runs.values()),
+            "每个新增轮次须同时包含历史索引、该轮 snapshot.json 和 log.csv")
+    return paths, sorted(runs)
 
 
 def check_pending(remote, head):
@@ -129,9 +134,9 @@ def prepare(remote, verify_only):
     check_pending(remote, head)
     if paths:
         git("add", "--", *paths)
-        staged, days = audit(git("diff", "--cached", "--raw", "-z", "--no-renames", "HEAD", "--"))
+        staged, runs = audit(git("diff", "--cached", "--raw", "-z", "--no-renames", "HEAD", "--"))
         require(staged == set(paths), "暂存文件与已检查的清单不一致，请复查后重试")
-        period = days[0] if len(days) == 1 else days[0] + ".." + days[-1]
+        period = runs[0] if len(runs) == 1 else runs[0] + ".." + runs[-1]
         git("commit", "-m", "data: add US PDP monitoring records for " + period,
             error="提交失败，请检查 Git 作者设置与提交钩子，修正后重试")
         head = git("rev-parse", "HEAD")
@@ -139,12 +144,20 @@ def prepare(remote, verify_only):
     return head
 
 
-def evidence():
-    snapshots = sorted(Path("docs/data").glob("????-??-??/snapshot.json"), reverse=True)
-    require(snapshots, "找不到可核验的每日快照")
-    latest = snapshots[0]
-    files = {str(p.relative_to("docs")): p.read_bytes()
-             for p in [Path("docs/index.html"), Path(HISTORY), latest]}
+def evidence(run_id=None):
+    snapshots = sorted(Path("docs/data").glob("*/snapshot.json"),
+                       key=lambda p: p.parent.name, reverse=True)
+    require(snapshots and all(RECORD.fullmatch(p.as_posix()) for p in snapshots), "找不到有效轮次快照")
+    if run_id is not None:
+        snapshots = [p for p in snapshots if p.parent.name <= run_id]
+        require(snapshots and snapshots[0].parent.name == run_id, "找不到指定轮次的快照")
+    selected = snapshots[0]
+    key = selected.parent.name
+    row = json.loads(selected.read_bytes())
+    require(row["date"] == key[:10] and row.get("runId", row["date"]) == key and
+            row["folder"] == "data/" + key, "快照与指定轮次不匹配")
+    files = {p.relative_to("docs").as_posix(): p.read_bytes()
+             for p in [Path("docs/index.html"), Path(HISTORY), selected, selected.with_name("log.csv")]}
     image = None
     for path in snapshots:
         match = re.search(r'"(evidence/([0-9a-f]{64})\.webp)"', path.read_text(encoding="utf-8"))
@@ -152,8 +165,8 @@ def evidence():
             image = (match[1], match[2])
             require(hashlib.sha256((Path("docs") / match[1]).read_bytes()).hexdigest() == match[2],
                     "本地证据图片与文件名哈希不一致")
-            if path != latest:
-                print("最新一期无图，改验最近一期有图的证据。")
+            if path != selected:
+                print("本轮无图，改验此前最近一轮有图的证据。")
             break
     return files, image
 
@@ -184,12 +197,13 @@ def verify(repo, head, base, files, image, timeout):
             info = api(repo, "/pages", remaining())
             require(pages_url(repo, info) == base and info.get("status") == "built", "Pages 尚未完成构建")
             for path, data in files.items():
-                require(download(path, len(data)) == data, "线上页面、历史索引或最新快照与本地不一致")
+                require(download(path, len(data)) == data, "线上页面、历史索引、轮次快照或日志与本地不一致")
             if image:
                 path, sha = image
                 content = download(path, (Path("docs") / path).stat().st_size)
                 require(hashlib.sha256(content).hexdigest() == sha, "线上证据图片哈希不一致")
-            print("核验通过", head, base, "含证据图片 SHA-256" if image else "历史均无图，仅核验页面和数据")
+            key = next(Path(path).parent.name for path in files if path.endswith("/snapshot.json"))
+            print("核验通过", head, base, "轮次", key, "含证据图片 SHA-256" if image else "仅核验页面和数据")
             return
         except Stop as exc:
             reason = str(exc)
@@ -204,9 +218,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, metavar="OWNER/NAME")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--run-id", help="核验指定轮次，默认最新一轮。历史轮次仅可配合 --verify-only")
     parser.add_argument("--timeout", type=int, default=240, help="Pages 核验等待秒数")
     args = parser.parse_args()
     repo = args.repo
+    require(args.run_id is None or re.fullmatch(RUN_ID, args.run_id), "轮次编号格式不正确")
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", repo)
             and repo.split("/")[1] not in {".", ".."} and args.timeout > 0,
             "请填写 --repo owner/name 与正整数超时秒数")
@@ -223,8 +239,11 @@ def main():
     base = pages_url(repo, api(repo, "/pages"))
     remote = api(repo, "/commits/main")["sha"]
     require(re.fullmatch("[a-f0-9]{40}", remote), "远端 main 提交无效")
+    if args.run_id and not args.verify_only:
+        latest = max((p.parent.name for p in Path("docs/data").glob("*/snapshot.json")), default=None)
+        require(args.run_id == latest, "仅可发布最新轮次，历史轮次请使用 --verify-only")
     head = prepare(remote, args.verify_only)
-    files, image = evidence()
+    files, image = evidence(args.run_id)
     check_origin(repo)
     require(not changes() and git("rev-parse", "HEAD") == head, "工作区或提交已变化，请重新检查")
     if not args.verify_only and remote != head:

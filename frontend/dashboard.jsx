@@ -87,13 +87,24 @@ const matchSample = (d) =>
   d.imageLayout === 'p16' &&
   d.runs[0].items.map((p) => p.id).join(',') === 'MERACH,FED,Mikolo,Major';
 const isPrice = (p) => p.price != null && p.price !== '' && Number.isFinite(num(p.price));
+const runKey = r => r.runId || r.date;
+const runStamp = r => r.date + ' ' + r.time;
+const manualRun = r => r.mode === '手动采集';
+const currentPrice = (p,r) => (p.priceRunId || p.priceAsOf) === runKey(r);
+const priceStamp = p => p.priceRunId?.length===17
+  ? p.priceRunId.replace(/-(\d{2})(\d{2})(\d{2})$/, ' $1:$2:$3') : p.priceAsOf;
+const runLabel = (r,db) => db.runs.some(x => x!==r && x.date===r.date)
+  ? r.date.slice(5).replace('-','/')+' '+r.time : r.date;
+const runNote = r => r.date.slice(0,4)+' · '+r.reasons.join('、');
+const elapsed = r => Date.parse(r.date+'T'+r.time+'+08:00');
+const scheduledIndices = runs => new Map(runs.flatMap((r,i)=>manualRun(r)?[]:[[r.date,i]]));
 function delta(r, i) {
   const p = r.items[i],
     own = r.items[0];
   if (!p.priceAsOf || !isPrice(p)) return '待核对';
-  if (p.priceAsOf !== r.date) return md(p.priceAsOf) + ' 记录';
+  if (!currentPrice(p,r)) return p.priceAsOf===r.date ? (priceStamp(p).split(' ')[1] || '上轮')+' 记录' : md(p.priceAsOf)+' 记录';
   if (!i) return '单机全款';
-  if (!isPrice(own) || own.priceAsOf !== r.date) return '暂不可比';
+  if (!isPrice(own) || !currentPrice(own,r)) return '暂不可比';
   const diff = +(num(p.price) - num(own.price)).toFixed(2);
   return diff === 0
     ? '与基准同价'
@@ -174,7 +185,7 @@ function Picture({ i, db, p, status }) {
 }
 function PriceChart({ runs, r, example }) {
   const [g, set] = useState(0);
-  const rows = r.items.map((p) => (p.priceAsOf === r.date && isPrice(p) ? num(p.price) : 0)),
+  const rows = r.items.map((p) => (currentPrice(p,r) && isPrice(p) ? num(p.price) : 0)),
     max = Math.max(...rows, 1);
   const labels1 = r.items.map((p) => example ? p.id + ' ' + shortName(p) : shortName(p));
   return (
@@ -210,7 +221,7 @@ function PriceChart({ runs, r, example }) {
 function Trend({ runs }) {
   const labels = runs[0].items.map(shortName);
   const vals = runs.flatMap((r) =>
-    r.items.filter((p) => p.priceAsOf === r.date && isPrice(p)).map((p) => num(p.price)),
+    r.items.filter((p) => currentPrice(p,r) && isPrice(p)).map((p) => num(p.price)),
   );
   if (runs.length < 2 || !vals.length)
     return (
@@ -223,10 +234,9 @@ function Trend({ runs }) {
   const colors = ['#0077A8', '#101820', '#B93812', '#066A50'],
     lo = Math.floor(Math.min(...vals) / 500) * 500 - 100,
     hi = Math.ceil(Math.max(...vals) / 500) * 500 + 100;
-  const start = runs[0].date,
-    end = runs.at(-1).date,
-    x = (t) =>
-      74 + 530 * ((Date.parse(t) - Date.parse(start)) / (Date.parse(end) - Date.parse(start))),
+  const start = runStamp(runs[0]),
+    end = runStamp(runs.at(-1)),
+    x = (t) => 74 + 530 * (elapsed(t)-elapsed(runs[0])) / Math.max(1,elapsed(runs.at(-1))-elapsed(runs[0])),
     y = (v) => 167 - (144 * (v - lo)) / (hi - lo);
   return (
     <>
@@ -251,17 +261,17 @@ function Trend({ runs }) {
             prev = false;
           let dots = runs.map((r) => {
             let p = r.items[i];
-            if (!isPrice(p) || p.priceAsOf !== r.date) {
+            if (!isPrice(p) || !currentPrice(p,r)) {
               prev = false;
               return null;
             }
-            let nx = x(r.date),
+            let nx = x(r),
               ny = y(num(p.price));
             line += (prev ? 'L' : 'M') + nx + ' ' + ny;
             prev = true;
             return (
-              <circle key={r.date} cx={nx} cy={ny} r={4} fill={colors[i % colors.length]}>
-                <title>{r.date + ' · ' + l + ' ' + money(p.price)}</title>
+              <circle key={runKey(r)} cx={nx} cy={ny} r={4} fill={colors[i % colors.length]}>
+                <title>{runStamp(r) + ' · ' + l + ' ' + money(p.price)}</title>
               </circle>
             );
           });
@@ -322,12 +332,12 @@ function Upcoming({ up, go }) {
 function currentQuote(run, platform) {
   const p = run.items[0];
   if (platform === '官网') {
-    if (p.priceAsOf !== run.date || !(num(p.price) > 0)) return null;
-    return { price: num(p.price), date: run.date, key: [run.market,run.currency,p.id,p.sku] };
+    if (!currentPrice(p,run) || !(num(p.price) > 0)) return null;
+    return { price: num(p.price), date: runStamp(run), key: [run.market,run.currency,p.id,p.sku] };
   }
   const c = run.review?.channels.find(x => x.platform === platform);
   if (c?.status !== '已核实' || c.source !== '用户手动截图' || c.captured !== run.date) return null;
-  return { price: num(c.price), date: run.date,
+  return { price: num(c.price), date: runStamp(run),
     key: [run.market,run.currency,p.id,p.sku,c.platform,c.listing,c.seller,c.terms] };
 }
 function channelChange(r, prior, name) {
@@ -349,7 +359,7 @@ function ReviewPanel({ r, prior }) {
   const review = r.review;
   if (!review) return null;
   const own = r.items[0], quote = currentQuote(r,'官网');
-  const rows = r.items.filter(p => p.priceAsOf === r.date && num(p.price)>0);
+  const rows = r.items.filter(p => currentPrice(p,r) && num(p.price)>0);
   const lowest = rows.length>1 && quote && rows.every(p => num(p.price)>=quote.price);
   const tied = lowest && rows.slice(1).some(p => num(p.price)===quote.price);
   const focus = review.experience.find(e => e.id === own.id);
@@ -451,7 +461,7 @@ function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
           }
         />
       )}
-      <ReviewPanel key={r.date} r={r} prior={db.runs.slice(0,index)} />
+      <ReviewPanel key={runKey(r)} r={r} prior={db.runs.slice(0,index)} />
       <div className="mpGrid">
         {r.items.map((p, i) => {
           const changes = r.changes.filter((c) => c.id === p.id);
@@ -477,7 +487,7 @@ function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
               metrics={[
                 {
                   label:
-                    p.priceAsOf !== r.date
+                    !currentPrice(p,r)
                       ? '上次价格'
                       : i
                         ? example
@@ -518,7 +528,7 @@ function Campaigns({ db, up, jump, small }) {
   const [mode, set] = useState(0);
   const plans = db.plan?.items || [];
   const all = db.calendar || [];
-  const done = new Map(db.runs.map((r, i) => [r.date, i])),
+  const done = scheduledIndices(db.runs),
     next = up[0]?.date;
   const filtered = all.filter(
     (d) => !mode || d.reasons.some((t) => (mode === 1 ? t !== '常规采集' : t === '常规采集')),
@@ -695,7 +705,7 @@ function Log({ db, r, index, jump }) {
   return (
     <>
       <div className="apart">
-        <span className="muted">截至 {r.date}，两端同一变化只列一次。</span>
+        <span className="muted">截至 {runStamp(r)}，两端同一变化只列一次。</span>
         <Select
           placeholder="选择商品"
           className="filter"
@@ -713,9 +723,9 @@ function Log({ db, r, index, jump }) {
           const events = run.changes.filter((e) => id === 'all' || e.id === id);
           return (
             <Card
-              key={run.date}
+              key={runKey(run)}
               title={full(run.date)}
-              subtitle={run.time + ' · ' + run.valid + '/' + completeCount(run) + ' 项合格'}
+              subtitle={(manualRun(run) ? "手动采集 · " : "") + run.time + ' · ' + run.valid + '/' + completeCount(run) + ' 项合格'}
               extra={<Jump onClick={() => jump(k)}>回看本轮</Jump>}
               className="panel"
             >
@@ -751,7 +761,7 @@ function Log({ db, r, index, jump }) {
                       </Link>
                       <ArrowRight size={14} />
                       <Link variant="brand" external href={t.new}>
-                        后图 {run.date}
+                        后图 {runStamp(run)}
                       </Link>
                     </div>
                   ))}
@@ -770,7 +780,7 @@ function Details({ p }) {
       <div className="apart">
         <div>
           <p className="muted">
-            {p.spec} · {p.priceAsOf || '待补'} 记录
+            {p.spec} · {priceStamp(p) || '待补'} 记录
           </p>
           <Price
             size="lg"
@@ -851,7 +861,8 @@ function Details({ p }) {
 function saveCsv(r) {
   const cells = [
     [
-      '采集日期',
+      '采集时间 UTC+8',
+      '采集原因',
       '商品',
       '固定规格',
       '变体 ID',
@@ -869,12 +880,13 @@ function saveCsv(r) {
       '链接',
     ],
     ...r.items.map((p) => [
-      r.date,
+      runStamp(r),
+      manualRun(r) ? '手动采集' : r.reasons.join('、'),
       p.brand + ' ' + p.model,
       p.spec,
       p.sku,
       isPrice(p) ? num(p.price) : '',
-      p.priceAsOf,
+      priceStamp(p),
       p.cross ? num(p.cross) : '',
       p.offer,
       p.conditions,
@@ -902,7 +914,7 @@ function saveCsv(r) {
     )
     .join('\r\n');
   const a = document.createElement('a');
-  a.download = 'PDP-' + r.date + '.csv';
+  a.download = 'PDP-' + runKey(r) + '.csv';
   a.href = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
   document.body.append(a);
   a.click();
@@ -939,8 +951,8 @@ function App({ db, stamp, error }) {
     show(null);
   }, [stamp]);
   const index =
-      chosen && db.runs.some((d) => d.date === chosen)
-        ? db.runs.findIndex((d) => d.date === chosen)
+      chosen && db.runs.some((d) => runKey(d) === chosen)
+        ? db.runs.findIndex((d) => runKey(d) === chosen)
         : db.runs.length - 1,
     r = db.runs[index],
     isLast = index === db.runs.length - 1,
@@ -948,10 +960,10 @@ function App({ db, stamp, error }) {
       location.hash = routes[i];
     },
     jump = (i) => {
-      setDate(i === db.runs.length - 1 ? '' : db.runs[i].date);
+      setDate(i === db.runs.length - 1 ? '' : runKey(db.runs[i]));
       go(0);
     },
-    done = new Set(db.runs.map((r) => r.date));
+    done = new Set(scheduledIndices(db.runs).keys());
   const up = (db.calendar || []).filter((d) => d.date >= today() && !done.has(d.date));
   const repo = repoUrl(db.repo),
     zip = repo + '/archive/refs/heads/main.zip';
@@ -1069,7 +1081,7 @@ function App({ db, stamp, error }) {
           tags={
             tab === 0 && (
               <Tag intent="brand" size="sm">
-                {index === 0 ? '首轮基线' : isLast ? '最新记录' : '历史记录'}
+                {manualRun(r) ? '手动采集' : index === 0 ? '首轮基线' : isLast ? '最新记录' : '历史记录'}
               </Tag>
             )
           }
@@ -1099,29 +1111,29 @@ function App({ db, stamp, error }) {
               <>
                 <Select
                   className="datePicker"
-                  placeholder="选择采集日期"
+                  placeholder="选择监控轮次"
                   size={small ? 'lg' : 'md'}
                   options={db.runs
                     .map((x) => ({
-                      value: x.date,
+                      value: runKey(x),
                       label: (
                         <span className="inlineRow">
                           <CalendarDays size={16} />
-                          {x.date}
+                          {runLabel(x,db)}
                         </span>
                       ),
-                      description: x.reasons.join('、'),
+                      description: runNote(x),
                     }))
                     .reverse()}
-                  value={r.date}
-                  onChange={(date) => setDate(date === db.runs.at(-1).date ? '' : date)}
+                  value={runKey(r)}
+                  onChange={(date) => setDate(date === runKey(db.runs.at(-1)) ? '' : date)}
                 />
                 <Button
                   icon={<Download size={16} />}
                   className="export"
                   onClick={() => {
                     saveCsv(r);
-                    say('已生成 ' + r.date + ' 的 CSV');
+                    say('已生成 ' + runStamp(r) + ' 的 CSV');
                   }}
                 >
                   导出数据
@@ -1137,7 +1149,7 @@ function App({ db, stamp, error }) {
         <span>
           美国站商品页监控　
           {tab === 3
-            ? '按公开计划合并同日采集'
+            ? '同日计划合并，手动采集独立记录'
             : r.count + ' 张站点截图副本 · 访客模式，未验证结账优惠'}
         </span>
         <div className="inlineRow">
