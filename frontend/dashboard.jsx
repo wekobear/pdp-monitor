@@ -67,8 +67,10 @@ const shortName = (p) => {
   const model = p.model || p.brand;
   return p.id === 'Mikolo' ? model.replace(/ Ultimate$/, '') : model;
 };
+const mikoloMachine = (p) => p.id === 'Mikolo' && String(p.sku) === '50557764829482';
+const beforeCaption = (p) => mikoloMachine(p) ? '购买区 · 黑色单机（Machine Only）' : p.action;
 function productUrl(p) {
-  if (!['MERACH', 'FED'].includes(p.id) || !/^\d+$/.test(p.sku)) return p.url;
+  if (!['MERACH', 'FED', 'Mikolo'].includes(p.id) || !/^\d+$/.test(p.sku)) return p.url;
   const url = new URL(p.url);
   url.search = '';
   url.hash = '';
@@ -401,15 +403,18 @@ function ReviewPanel({ r, prior }) {
             {!review.experience.length && <p>本轮缺少可核对的购买区截图。</p>}
             {review.experience.map((entry,i) => {
               const p = r.items.find(item => item.id === entry.id);
+              const purchase = mikoloMachine(p) && entry.image==='交互前';
+              const primary = reviewImage(p,entry.view,entry.image);
+              const price = p.images[entry.view]?.['价格'], after = p.images[entry.view]?.['交互后'];
               return <article key={i}>
                 <h3>{p.brand} · {entry.topic}</h3>
                 <p>{entry.observed}</p><p><b>建议　</b>{entry.suggestion}</p>
-                <Link href={reviewImage(p,entry.view,entry.image)} variant="brand" external>
-                  {entry.view===views[0]?'手机':'桌面'}截图</Link>
-                {entry.image!=='价格' && p.images[entry.view]?.['价格'] &&
-                  <Link href={p.images[entry.view]['价格']} variant="brand" external>主价</Link>}
-                {entry.image!=='交互后' && p.images[entry.view]?.['交互后'] &&
-                  <Link href={p.images[entry.view]['交互后']} variant="brand" external>展开明细</Link>}
+                <Link href={primary} variant="brand" external>
+                  {purchase?'单机配置':entry.view===views[0]?'手机截图':'桌面截图'}</Link>
+                {price && price!==primary && price!==after &&
+                  <Link href={price} variant="brand" external>主价</Link>}
+                {after && after!==primary &&
+                  <Link href={after} variant="brand" external>{purchase?'升级配重':'展开明细'}</Link>}
                 {p.support.filter(a => a.label!==entry.image && !/Amazon|Walmart/i.test(a.label))
                   .map(a => <Link key={a.path} href={a.path} variant="brand" external>{a.label}</Link>)}
               </article>;
@@ -677,7 +682,7 @@ function Evidence({ r, detail, small, preview, view, setView, kind, setKind, lab
               className="panel screenCard"
             >
               <p className="caption">
-                {kind === 4 ? p.after : kind === 3 ? p.action : kind === 2 ? p.offer : p.spec}
+                {kind === 4 ? p.after : kind === 3 ? beforeCaption(p) : kind === 2 ? p.offer : p.spec}
               </p>
               {path ? (
                 <Button

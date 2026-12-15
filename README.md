@@ -11,7 +11,9 @@
 | [MERACH P16 Elite](https://merachfit.com/products/all-in-one-angled-smith-machine-p16?variant=50711497048239) | 每侧 145 lb | `50711497048239` |
 | [FED Fitness SH1 Pro](https://www.fedfitness.com/products/all-in-one-smith-machine-with-adjustable-bar-path?variant=53982942167329) | 每侧 88 lb | `53982942167329` |
 
-两款均按含双侧配重块的单机比较。2026 年 12 月 15 日的首轮记录已按这两个规格重新采集。原挂片版[保留在首轮归档](https://github.com/wekobear/pdp-monitor/tree/4b7ab6578b44734ea99b778ee87b8466c7586720/docs/data/2026-12-15)，不计入配重版历史涨跌。Mikolo 和 Major 沿用同日原始记录。
+两款均按含双侧配重块的单机比较。2026 年 12 月 15 日的首轮记录已按这两个规格重新采集。原挂片版[保留在首轮归档](https://github.com/wekobear/pdp-monitor/tree/4b7ab6578b44734ea99b778ee87b8466c7586720/docs/data/2026-12-15)，不计入配重版历史涨跌。Major 沿用同日记录。Mikolo 的购买区另行补拍，其他模块沿用当日截图。
+
+**Mikolo 购买区** 以 [ANUBIS 2.0 Ultimate 黑色单机](https://gym-mikolo.com/products/anubis%E2%84%A2-2-0-ultimate-smith-machine-functional-trainer-with-dual-weight-stacks?variant=50557764829482) 比价。2026-12-15 补核了 Package 中的单机、升级配重及切回单机三种状态，纠正了原先误记的推荐配件编号。看板在「截图对照」展示切换前后图，复核步骤见 [操作手册](manual/SOP.md#mikolo-只核对购买区的套餐切换)。[原版记录](https://github.com/wekobear/pdp-monitor/tree/5696a12/docs/data/2026-12-15) 留存备查。
 
 ## 先看结果
 

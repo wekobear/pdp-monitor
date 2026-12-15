@@ -1,6 +1,6 @@
 {
   "date": "2026-12-15",
-  "time": "17:46",
+  "time": "18:36",
   "folder": "data/2026-12-15",
   "market": "US",
   "currency": "USD",
@@ -130,25 +130,25 @@
       "model": "ANUBIS 2.0 Ultimate",
       "role": "竞品",
       "url": "https://gym-mikolo.com/products/anubis™-2-0-ultimate-smith-machine-functional-trainer-with-dual-weight-stacks",
-      "sku": "50774691184938",
+      "sku": "50557764829482",
       "spec": "Ultimate · Black · Machine Only",
-      "before": "SPECIFICATIONS",
-      "action": "PRODUCT OVERVIEW",
+      "before": "Machine Only",
+      "action": "Machine with Upgraded Weight Stacks",
       "images": {
         "390x844": {
           "首屏": "evidence/486369553edfd55f94922755a97f6b8f173311aa1296cafe0ef96518733ccec3.webp",
-          "价格": "evidence/daa27e35c71466866bd227bd94bee0762d657b575cd1b1fa660619ed047f2b2c.webp",
+          "价格": "evidence/8ec2d0ee8817ba608fdf3be38a3be8e42bf719f210a2c9946f148d2468556734.webp",
           "促销": "evidence/daa27e35c71466866bd227bd94bee0762d657b575cd1b1fa660619ed047f2b2c.webp",
-          "交互前": "evidence/86fe8e2a309a301f2b410481d4d769a6b81a3b06afafd5aa4035eeebb02a523a.webp",
-          "交互后": "evidence/252abefaf32128b314c1b6b00e9c3071978506e0c63fc7b6535c2325191a8f7a.webp",
+          "交互前": "evidence/8ec2d0ee8817ba608fdf3be38a3be8e42bf719f210a2c9946f148d2468556734.webp",
+          "交互后": "evidence/f8ebb5177978fa0dc0316ec589e5e958e2bf192b372bac992819a632ec8978ef.webp",
           "弹窗": "evidence/d6e34a2291e91f18dc6fb8aa73b98ad270269fc4937b44f5b0c945bb74d41bc8.webp"
         },
         "1440x900": {
           "首屏": "evidence/bd135e5b20a1f903c6270ad836b327e2dd08fdc4c67ae7e056f3e676f4c85472.webp",
-          "价格": "evidence/4c1ab9a69c985b618652ca50bdcf1271a3b44518ebd9ffc6573de85951753269.webp",
+          "价格": "evidence/d7d92d62042aa88fbc4564d722ab156c9a7e2511254a03955255dc050a1054a6.webp",
           "促销": "evidence/4c1ab9a69c985b618652ca50bdcf1271a3b44518ebd9ffc6573de85951753269.webp",
-          "交互前": "evidence/9141d036bf2fc2f54446d201c73fb1be0b4f8777cd4368095e874e736e4f3a08.webp",
-          "交互后": "evidence/bb298607b03957c4b2ffbf22fd7a0012a381cfb47d4bee782ff15d4bb475a9e3.webp"
+          "交互前": "evidence/d7d92d62042aa88fbc4564d722ab156c9a7e2511254a03955255dc050a1054a6.webp",
+          "交互后": "evidence/2f61d8151de54ec67166e6f20b3fb5cddf0392ae77ace93b138c374c85c66f7f.webp"
         }
       },
       "verified": {
@@ -184,10 +184,10 @@
       "raw": "MIKOLO CHRISTMAS SALE · 15% OFF — From $2,550 · Black & Yellow | Auto-applied at checkout · Dec 8 – Dec 27",
       "conditions": "From 是活动起价，未核实所选黑色单机的实付。",
       "feature": "双配重块每侧标配 175 lb，2:1 滑轮，33 档拉索位置。",
-      "after": "规格图表切换为文字概述，介绍训练站、收纳与可选升级。",
+      "after": "选择升级配重，Package 和标价同步切换，$2,999.99 变为 $3,499.99（+$500）。切回单机恢复原价。",
       "popup": "Spin Now to Unlock Exclusive Offer! · Enter your email to spin the wheel and win a discount",
       "short": "黑黄两色 15% OFF，$2,550 起",
-      "note": "选配升级上限在卖点段落写 236 lb，规格表写每侧 235 lb。",
+      "note": "黑色单机为比价基准。桌面升级套餐的主图标注 120 lb 加装配重套件。两端数量均保持 1，未加购。",
       "priceAsOf": "2026-12-15"
     },
     {
@@ -262,7 +262,7 @@
     "skus": [
       "50711497048239",
       "53982942167329",
-      "50774691184938",
+      "50557764829482",
       "44876079530041"
     ],
     "summary": "P16 Elite 标价 $2,899.99，比 SH1 Pro 和 ANUBIS 各低 $100。若 FED 优惠码适用，SH1 Pro 展示价为 $2,699.99，比 P16 低 $200。",
@@ -287,11 +287,11 @@
       },
       {
         "id": "Mikolo",
-        "topic": "区分标配与可选升级",
+        "topic": "在选配卡上直接标出差价",
         "view": "390x844",
         "image": "交互前",
-        "observed": "标配为每侧 175 lb。选配上限在卖点中写 236 lb，在规格表中写 235 lb。两处数字需核对。",
-        "suggestion": "在版本卡旁加入“对比版本”。先列标配，再列升级项和额外费用。手机端用底部对比面板，关闭后保留原选择。"
+        "observed": "黑色单机 $2,999.99。点第四张套餐缩略图切换到升级配重后，主价变为 $3,499.99，选中框随之移动。切回单机恢复原价。选项旁没有直接标出 $500 差价。",
+        "suggestion": "P16 保留套餐缩略图，在每张卡片上写清新增配件、配重和差价。选中后同步主图、主价与吸顶栏，保留一键回到单机的选项。"
       },
       {
         "id": "Major",

@@ -33,6 +33,8 @@ for (const p of assigned) {
   const host=new URL(p.url).hostname.replace(/\.+$/,'');
   if(channelHost.test(host))
     throw Error(p.id+' 的目标是 Amazon 或 Walmart 渠道，请由用户手动使用截图工具截图，不启动官网采集');
+  if(p.id==='Mikolo' && p.preset && (p.sku!=='50557764829482'||p.before!=='Machine Only'||p.action!=='Machine with Upgraded Weight Stacks'))
+    throw Error('Mikolo 只核对黑色单机和升级配重套餐，请检查主表单与控件配置');
   if(Object.hasOwn(stackSkus,p.id) && (!p.preset || p.sku!==stackSkus[p.id]))
     throw Error(p.id+' 配重单机站点或变体与已核对的选项不符，停止采集');
 }
@@ -162,6 +164,40 @@ async function collect({products, root}) {
       price:amounts.length===1?amounts[0]:null,priceCenter:price?center(price):null,
       priceVisible:!!price&&atCenter(price)};
   }
+  function readMikolo() {
+    const visible=n=>n && n.getClientRects().length && getComputedStyle(n).visibility!=='hidden';
+    const clean=n=>(n?.innerText||'').trim().replace(/\s+/g,' ');
+    const pickers=[...document.querySelectorAll('main .product-info variant-picker[update-url]')].filter(p=>visible(p)&&p.querySelector('input[type=radio][value="Machine Only"]'));
+    if(pickers.length!==1)return null;
+    const picker=pickers[0], info=picker.closest('.product-info');
+    const options=[...picker.querySelectorAll('input[type=radio]')];
+    const radio=options.find(e=>e.value==='Machine Only');
+    const form=radio.form;
+    if(!form||form.getAttribute('id')!==picker.getAttribute('form')||!info.contains(form)||!form.querySelector('button[name=add],button[type=submit]'))return null;
+    const group=options.filter(e=>e.name===radio.name && e.form===form);
+    const active=group.find(e=>e.checked);
+    const color=options.find(e=>e.name!==radio.name && e.checked && e.form===form);
+    const money=[...info.querySelectorAll('price-list sale-price')].filter(visible);
+    if(money.length!==1 || !active || !color)return null;
+    const price=money[0], priceBox=price.getBoundingClientRect();
+    const pack=radio.closest('fieldset').getBoundingClientRect();
+    const option=(value)=>{
+      const r=group.filter(e=>e.value===value);
+      if(r.length!==1||r[0].disabled||r[0].labels.length!==1)return null;
+      const l=r[0].labels[0],b=l.getBoundingClientRect();
+      if(!visible(l)||!l.htmlFor||!/^[-_a-z0-9]+$/i.test(l.htmlFor)||l.closest('a,button,[role=link],[onclick]'))return null;
+      return {selector:'main .product-info variant-picker[update-url] label[for="'+l.htmlFor+'"]',
+        clear:l.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))};
+    };
+    const query=new URL(location.href).searchParams.get('variant');
+    const sku=form.querySelector('input[name=id]')?.value;
+    return {sku,query,color:color.value,pack:active.value,
+      title:clean(document.querySelector('main h1')),price:clean(price).match(/\$[\d,]+\.\d{2}/)?.[0],
+      text:clean(active.closest('fieldset')).slice(0,90),quantity:info.querySelector('input[name=quantity]')?.value,
+      top:Math.round(priceBox.top),bottom:Math.round(pack.bottom),center:(priceBox.top+pack.bottom)/2,
+      base:option('Machine Only'),upgrade:option('Machine with Upgraded Weight Stacks'),
+      country:window.Shopify?.country,currency:window.Shopify?.currency?.active};
+  }
   const offerKeys = {
     MERACH:'bundle|free christmas|tiered savings|spend .*save',
     FED:'copy code|early access|% off|use code',
@@ -170,7 +206,7 @@ async function collect({products, root}) {
   };
   const expectedLabel = {
     MERACH:/^spec$/i, FED:/^view included products\s*[·•:–-]?\s*3 items?$/i,
-    Mikolo:/^product overview$/i, Major:/^package designer$/i
+    Major:/^package designer$/i
   };
   // 仅使用页面当前公开文字提供定位线索，禁止脚本推算选中变体或成交价。
   const copy = () => page.evaluate(() => {
@@ -313,6 +349,66 @@ async function collect({products, root}) {
       }
       return false;
     };
+    // Only the Package radios bound to this product's main form may be toggled.
+    const mikolo=product.id==='Mikolo' && product.preset;
+    const packageState=async(upgraded,requireQuery=false)=>{
+      await guard();
+      const s=await page.evaluate(readMikolo);
+      const wanted=upgraded?'50872900223274':product.sku;
+      if(!s || !samePdp(await page.url(),product.url) || !/ANUBIS.*2\.0 Ultimate/i.test(s.title) ||
+         s.country!=='US' || s.currency!=='USD' || s.color!=='Black' || s.quantity!=='1' ||
+         s.pack!==(upgraded?product.action:product.before) || s.sku!==wanted ||
+         ((requireQuery||s.query!==null)&&s.query!==wanted) || !s.price) {
+        row.lastCheck=s;
+        throw Error('Mikolo 主购买区、套餐、数量、SKU 或标价未核实，不能用推荐配件替代');
+      }
+      return s;
+    };
+    const capturePackage=async()=>{
+      const show=async(upgraded,requireQuery)=>{
+        for(let step=0;step<5;step++){
+          const s=await packageState(upgraded,requireQuery);
+          const shift=s.top-(width===390?132:196);
+          if(Math.abs(shift)<=8)break;
+          await page.mouse.move(Math.round(width*.5),Math.round(height*.55),{label:'定位 购买 选项'});
+          await page.mouse.wheel(0,Math.round(Math.sign(shift)*Math.min(Math.abs(shift),height*.8)),{label:'查看 价格 和套餐'});
+          await waitReady();
+        }
+        const s=await packageState(upgraded,requireQuery);
+        if(s.top<80 || s.bottom>height-36 || !s.base?.clear || !s.upgrade?.clear)
+          throw Error('主价和套餐未同屏或控件被遮挡，请补拍购买区');
+        return s;
+      };
+      const capture=async(name,upgraded,requireQuery)=>{
+        const state=await show(upgraded,requireQuery);
+        await shot(name);
+        const check=await packageState(upgraded,requireQuery);
+        if(state.price!==check.price || !check.base?.clear || !check.upgrade?.clear){
+          delete row.images[name];
+          throw Error('截图时套餐或价格不稳定，请复核');
+        }
+        return state;
+      };
+      const change=async(upgrade)=>{
+        const s=await show(!upgrade,!upgrade);
+        const target=upgrade?s.upgrade:s.base;
+        await page.click(target.selector,{label:upgrade?'选中 升级配重 套餐':'恢复 黑色 单机',timeout:3500});
+        await waitReady();
+        await guard();
+        return packageState(upgrade,true);
+      };
+      const proof=row.purchase={};
+      proof.before=await capture('交互前',false,false);
+      if(proof.before.price!==row.selection.price)throw Error('单机标价与首屏不一致，需复核');
+      await change(true);
+      proof.after=await capture('交互后',true,true);
+      await text('交互后');
+      await change(false);
+      proof.restored=await capture('还原单机',false,true);
+      if(proof.restored.price!==proof.before.price)throw Error('恢复单机后价格不一致，请复核');
+      proof.verified=true;
+      warn('请逐图核对购买区主价、套餐与还原结果。升级套餐不得进入单机比价');
+    };
     const handleOverlay=async name=>{
       const reason=await stopOnBlocker();
       if(!reason || reason==='stop') return reason;
@@ -388,6 +484,7 @@ async function collect({products, root}) {
         if(row.warnings.includes('首屏标题或价格未及时加载')) throw Error('商品页未就绪，未选择配重规格');
         await selectStack();
       }
+      if(mikolo)row.selection=await packageState(false);
       const signals=await text('默认');
       await shot('首屏');
       if((signals.country && signals.country!=='US') || (signals.currency && signals.currency!=='USD') ||
@@ -434,6 +531,7 @@ async function collect({products, root}) {
         else if(stacked&&name==='价格') throw Error('未能定位配重单机主价，不使用悬浮栏或套餐价格');
         else warn(name+'区未定位，请补图');
       }
+      if(mikolo){await capturePackage();continue;}
       if (!product.preset || !expectedLabel[product.id]) {warn('自定义商品需在同一空间人工核对控件并补拍');continue;}
       const options={source:expectedLabel[product.id].source,id:product.id};
       const aligned=await wheelTo(async()=>(await page.evaluate(control,options))?.center);
@@ -459,7 +557,7 @@ async function collect({products, root}) {
       warn('请对照前后图确认控件响应及状态');
     } catch(e) {
       const msg=String(e.message||e).slice(0,500);
-      if(stacked) row.status='缺项，待复核';
+      if(stacked || mikolo) row.status='缺项，待复核';
       if(msg==='SITE_STOP') return;
       warn(msg);
       if(/\b(401|403|429)\b|captcha|too many requests|access denied/i.test(msg)) {

@@ -199,6 +199,32 @@ def attach_review(folder,run):
                 require_private_screenshot(folder,channel['platform'])
     return run
 
+def purchase_evidence(item,view,row):
+    if item['id']=='Mikolo' and item['sku']=='50557764829482':
+        proof=dict(row.get('purchase',{}))
+        if not proof.get('before') and row.get('selection'):proof['before']=row['selection']
+        item.setdefault('purchase',{})[view]=proof
+
+def check_purchase(src,view,states):
+    if src['id']!='Mikolo' or src['sku']!='50557764829482' or not states:return
+    proof=src.get('purchase',{}).get(view,{})
+    def check(name,sku,pack):
+        state=proof.get(name,{})
+        need(state.get('sku')==sku and state.get('pack')==pack and state.get('color')=='Black' and
+             state.get('quantity')=='1' and (state.get('query')==sku or (name=='before' and state.get('query') is None)) and
+             state.get('country')=='US' and state.get('currency')=='USD' and
+             re.fullmatch(r'[$][0-9,]+[.]\d{2}',state.get('price','')),
+             'Mikolo '+view+' 的购买区规格、主表单或主价缺证，不能替代为规格说明图')
+        return state['price'].replace(',','').lstrip('$')
+    base=check('before',src['sku'],'Machine Only')
+    need('默认' in states and base==src['price'].replace(',',''),'Mikolo 只按已核实的黑色单机标价比价')
+    if '交互后' in states:
+        check('after','50872900223274','Machine with Upgraded Weight Stacks')
+        need(proof.get('verified') is True and check('restored',src['sku'],'Machine Only')==base,
+             'Mikolo 还原单机价格未通过核对')
+        imgs=src['images'][view]
+        need(imgs.get('交互前')!=imgs.get('交互后') and imgs.get('还原单机'),'请保留购买区切换前、切换后和还原截图')
+
 def draft(folder):
     need(folder!=ROOT and ROOT not in folder.parents,'请在仓库外保存原始证据')
     folder.mkdir(exist_ok=True,parents=True)
@@ -214,6 +240,7 @@ def draft(folder):
             row=next((r for r in rows if r['product']==ref['id'] and 'x'.join(map(str,r['viewport']))==view),{})
             item['images'][view]=row.get('images',{})
             item['verified'][view]=[]
+            purchase_evidence(item,view,row)
         items.append(item)
     trigger=folder/'触发.json'
     mode=read(trigger)['mode'] if trigger.is_file() else '计划采集'
@@ -284,6 +311,7 @@ def import_run(file,prior):
                 hits=[r for r in doc.get('baselines',[]) if r['product']==pid and 'x'.join(map(str,r['viewport']))==view and r['variant']==ref['sku'] and r['baseline']=='首次建基线']
                 states=[r['state'] for r in hits]
             need(isinstance(states,list) and set(states)<=set(STATES) and len(set(states))==len(states),'状态异常')
+            check_purchase(src,view,states)
             p['verified'][view]=states
             p['valid']+=len(states)
             pictures=p['images'][view]={}
@@ -350,7 +378,7 @@ def log(row):
     writer.writerow(['日期','时间 UTC+8','商品','型号','规格','变体','视口','合格状态','标价 USD','价格日期','划线价 USD','公开优惠','优惠条件','功能','交互结果','缺项','商品网址']+(['触发方式','价格来源轮次'] if 'runId' in row else []))
     for p in row['items']:
         for v,states in p['verified'].items():
-            link=p['url']+('?variant='+p['sku'] if p['id'] in ('MERACH','FED') and p['sku'].isdigit() else '')
+            link=p['url']+('?variant='+p['sku'] if p['id'] in ('MERACH','FED','Mikolo') and p['sku'].isdigit() else '')
             line=[row['date'],row['time'],p['brand'],p['model'],p['spec'],"'"+p['sku'],v,' / '.join(states) or '未验证',p['price'],p['priceAsOf'],p['cross'],p['offer'],p['conditions'],p['feature'],p['after'],p['reason'],link]
             if 'runId' in row:line.extend([row['mode'],p['priceRunId']])
             writer.writerow(["'"+s if re.match(r'^\s*[=+@-]',s) else s for s in line])
@@ -405,7 +433,7 @@ def generate(rows,check=False):
             else:put(dest,content)
     db=calendar(date.fromisoformat(rows[0]['date']),int(rows[-1]['date'][:4])+2)
     db['runs']=rows
-    if [x['sku'] for x in ref]==['50711497048239','53982942167329','50774691184938','44876079530041']:db['imageLayout']='p16'
+    if [x['sku'] for x in ref]==['50711497048239','53982942167329','50557764829482','44876079530041']:db['imageLayout']='p16'
     raw=json.dumps(db,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('<','\\u003c').replace('>','\\u003e')
     version=digest(raw.encode())[:16]
     body=('window.P16_LOAD("'+version+'",'+raw+');\n').encode()
