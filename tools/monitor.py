@@ -9,7 +9,7 @@ import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'docs'
@@ -149,6 +149,8 @@ def import_run(file,prior):
     for i,(src,ref) in enumerate(zip(doc['products'],refs)):
         pid=ref['id']
         need(all(src[k]==ref[k] for k in IDENTITY if k!='url') and src['url'].split('?')[0]==ref['url'],'规格或控件不一致，请另建基线')
+        variants=parse_qs(urlsplit(src['url']).query,keep_blank_values=True).get('variant')
+        need(variants is None or variants==[ref['sku']],'商品地址中的变体编号与所选规格不一致')
         p=dict(ref,images={},verified={},asof=day,support=[],valid=0,reason='')
         p.update({k:clean(src.get(k,'')) for k in TEXT})
         for view in VIEWS:
@@ -219,7 +221,8 @@ def log(row):
     writer.writerow(['日期','时间 UTC+8','商品','型号','规格','变体','视口','合格状态','标价 USD','价格日期','划线价 USD','公开优惠','优惠条件','功能','交互结果','缺项','商品网址'])
     for p in row['items']:
         for v,states in p['verified'].items():
-            line=[row['date'],row['time'],p['brand'],p['model'],p['spec'],"'"+p['sku'],v,' / '.join(states) or '未验证',p['price'],p['priceAsOf'],p['cross'],p['offer'],p['conditions'],p['feature'],p['after'],p['reason'],p['url']]
+            link=p['url']+('?variant='+p['sku'] if p['id'] in ('MERACH','FED') and p['sku'].isdigit() else '')
+            line=[row['date'],row['time'],p['brand'],p['model'],p['spec'],"'"+p['sku'],v,' / '.join(states) or '未验证',p['price'],p['priceAsOf'],p['cross'],p['offer'],p['conditions'],p['feature'],p['after'],p['reason'],link]
             writer.writerow(["'"+s if re.match(r'^\s*[=+@-]',s) else s for s in line])
     return out.getvalue().encode('utf-8-sig')
 
@@ -256,7 +259,7 @@ def generate(rows,check=False):
             else:put(dest,content)
     db=calendar(date.fromisoformat(rows[0]['date']),int(rows[-1]['date'][:4])+2)
     db['runs']=rows
-    if [x['sku'] for x in ref]==['50711497015471','53982942134561','50774691184938','44876079530041']:db['imageLayout']='p16'
+    if [x['sku'] for x in ref]==['50711497048239','53982942167329','50774691184938','44876079530041']:db['imageLayout']='p16'
     raw=json.dumps(db,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('<','\\u003c').replace('>','\\u003e')
     version=digest(raw.encode())[:16]
     body=('window.P16_LOAD("'+version+'",'+raw+');\n').encode()

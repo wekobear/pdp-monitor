@@ -197,6 +197,9 @@ main.shell {
 .monitorprod .space-y-2 .w-16 {
   width: 59px;
 }
+.monitorprod .space-y-2 > div:first-child .w-16 {
+  width: auto;
+}
 .monitorprod .space-y-2 > div {
   gap: 4px;
   align-items: baseline;
@@ -818,7 +821,7 @@ footer.shell .inlineRow {
   }
   .productSwitch {
     justify-content: flex-start;
-    gap: 14px;
+    gap: clamp(2px, 10vw - 25px, 14px);
   }
   .productSwitch button {
     flex: 1;

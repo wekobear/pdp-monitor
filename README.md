@@ -2,7 +2,16 @@
 
 [打开监控网页](https://wekobear.github.io/pdp-monitor/) · [下载完整 ZIP](https://github.com/wekobear/pdp-monitor/archive/refs/heads/main.zip) · [交给 AI 的指令](AI_START.md) · [操作手册与证据标准](manual/SOP.md)
 
-用同一规格、同一视口、同一展示状态的截图，核对标价、公开优惠、商品功能和交互变化。示例以 MERACH P16 PRO 为自家对照，跟踪 FED SH1、Mikolo ANUBIS 2.0 Ultimate 和 Major Fitness Heritage B17。标价按美国站未登录访客看到的美元金额记录，未验证结账价。
+用同一规格、同一视口、同一展示状态的截图，核对标价、公开优惠、商品功能和交互变化。示例以 MERACH P16 Elite 为自家对照，跟踪 FED SH1 Pro、Mikolo ANUBIS 2.0 Ultimate 和 Major Fitness Heritage B17。标价按美国站未登录访客看到的美元金额记录，未验证结账价。
+
+## 配重版单机
+
+| 商品 | 标配配重块 | 固定变体 ID |
+|---|---|---|
+| [MERACH P16 Elite](https://merachfit.com/products/all-in-one-angled-smith-machine-p16?variant=50711497048239) | 每侧 145 lb | `50711497048239` |
+| [FED Fitness SH1 Pro](https://www.fedfitness.com/products/all-in-one-smith-machine-with-adjustable-bar-path?variant=53982942167329) | 每侧 88 lb | `53982942167329` |
+
+两款均按含双侧配重块的单机比较。2026 年 12 月 15 日的首轮记录已按这两个规格重新采集。原挂片版[保留在首轮归档](https://github.com/wekobear/pdp-monitor/tree/4b7ab6578b44734ea99b778ee87b8466c7586720/docs/data/2026-12-15)，不计入配重版历史涨跌。Mikolo 和 Major 沿用同日原始记录。
 
 ## 先看结果
 
@@ -51,7 +60,7 @@ GitHub Pages 只展示静态结果。定时任务需在有 Ego Lite、文件权�
 python3 -B tools/new_project.py ../my-monitor --repo OWNER/my-monitor
 ```
 
-当前模板限定美国站、USD、4 款商品、每款 1 个固定变体与 1 个展示控件。每款用 390×844 和 1440×900 两个视口，各看默认与交互后。替换站点后，自动点击仅对已经核对过的示例控件生效，其他控件需要在同一空间检查并补拍。修改展示界面见 [前端构建说明](frontend/README.md)，数据更新无需重新编译界面。
+当前模板限定美国站、USD、4 款商品、每款 1 个固定变体与 1 个展示控件。每款用 390×844 和 1440×900 两个视口，各看默认与交互后。换商品时使用新的 ID，示例中的 MERACH 和 FED 已锁定配重版变体。自动点击仅对已经核对过的示例控件生效，其他控件需要在同一空间检查并补拍。修改展示界面见 [前端构建说明](frontend/README.md)，数据更新无需重新编译界面。
 
 ## 文件与公开范围
 

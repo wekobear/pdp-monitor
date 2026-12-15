@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const base = JSON.parse(readFileSync(new URL('../config/products.json', import.meta.url),'utf8'));
 const domains = { MERACH:'merachfit.com', FED:'www.fedfitness.com', Mikolo:'gym-mikolo.com', Major:'www.majorfitness.com' };
+// 配重单机必须从干净商品页经原生单选控件选中，不能按默认挂片版采集。
+const stackSkus = { MERACH:'50711497048239', FED:'53982942167329' };
 const products = base.products.map(({id, url, sku, spec, before, action}) => {
   const link = new URL(url);
   if (!/^[A-Za-z0-9_-]{1,36}$/.test(id) || link.protocol!=='https:' || link.username || link.password || link.port ||
@@ -25,6 +27,10 @@ const batch=products.filter(p=>p.id===selected);
 if (!arg || (flag && (flag!=='--only' || !selected || !batch.length)) || extra.length || (!check && !flag))
   throw Error('用法：node tools/capture.mjs <全新绝对目录> --only <商品id> 或 --check [--only <商品id>]');
 const assigned=flag?batch:products;
+for (const p of assigned) {
+  if(Object.hasOwn(stackSkus,p.id) && (!p.preset || p.sku!==stackSkus[p.id]))
+    throw Error(p.id+' 配重单机站点或变体与已核对的选项不符，停止采集');
+}
 if (!check && !isAbsolute(arg)) throw Error('请提供全新运行目录的绝对路径');
 const root = resolve(arg);
 if (!check && basename(root)!==selected) throw Error('工作目录末级须与分工商品 ID 相同');
@@ -79,6 +85,78 @@ async function collect({products, root}) {
     const a=new URL(actual), b=new URL(expected);
     return a.origin===b.origin && decodeURI(a.pathname)===decodeURI(b.pathname);
   }
+  // 只读页面已渲染的单选项、购买表单与主价。禁止直写 URL、表单值或选中状态。
+  function readStack({id,sku}) {
+    const fed=id==='FED';
+    const option=fed?'SH1 Pro - Weight Stacks & Plate Loaded':'ELITE With Dual 145lbs Weight Stacks';
+    const labels=fed?'main .variant_selects_info_box_btn label[for$="__main-1-1"]':'label.block-swatch';
+    const priceSelector=fed
+      ? 'main [id^="ProductInfo-"] [id^="price-"] .price__regular .price-item--regular'
+      : 'main .new-price-container .current-price';
+    const all=(selector,root=document)=>[...root.querySelectorAll(selector)];
+    const visible=el=>{
+      const r=el.getBoundingClientRect();
+      return r.width>0 && r.height>0 && el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+    };
+    const atCenter=el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    };
+    const center=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
+    const text=el=>(el?.innerText||'').replace(/\s+/g,' ').trim();
+    const body=document.body?.innerText||'';
+    const country=window.Shopify?.country, currency=window.Shopify?.currency?.active;
+    const guest=!/\b(log\s?out|sign\s?out)\b/i.test(body) &&
+      (/\b(log\s?in|sign\s?in)\b/i.test(body) ||
+       all('a[href*="/account/login"],a[href*="/customer_authentication/redirect"]').some(visible));
+    const variants=new URL(location.href).searchParams.getAll('variant');
+    const state={url:location.href,country,currency,guest,variant:variants.length===1?variants[0]:null};
+    if(country!=='US'||currency!=='USD'||!guest) return {...state,problem:'未确认美国站、USD 或访客状态'};
+    const labelText=el=>text(fed?el.querySelector('.label_variant_value'):el);
+    const matches=all(labels).filter(el=>visible(el)&&labelText(el)===option);
+    if(matches.length!==1) return {...state,problem:'目标配重规格标签不可见或不唯一'};
+    const label=matches[0], input=label.control;
+    if(input?.type!=='radio'||input.matches(':disabled,[aria-disabled=true]')||
+        label.closest('a,button,[role=link],[aria-disabled=true],[formaction]')||
+        label.querySelector('a,button,[role=link],[formaction]')||!label.htmlFor||
+        (fed?(input.value!==option||input.dataset.optionValueId!=='8852486619425'):input.value!=='7616105185455'))
+      return {...state,problem:'单选控件类型、选项值或可操作性不符'};
+    const selector=labels+'[for="'+CSS.escape(label.htmlFor)+'"]';
+    if(all(selector).length!==1) return {...state,problem:'单选控件关联不唯一'};
+    // 排除吸顶栏、悬浮购买条以及其他商品的购买表单。
+    const primary=el=>{
+      for(let p=el;p&&p.tagName!=='MAIN';p=p.parentElement){
+        const position=getComputedStyle(p).position;
+        if(position==='fixed'||(position==='sticky'&&!p.contains(label))||
+           p.matches('sticky-atc,sticky-add-to-cart,product-card,product-recommendations,[class*="sticky" i]:not(:has(label))')) return false;
+      }
+      return true;
+    };
+    const forms='form[action*="/cart/add"] [name=id]';
+    let inputs=all('main form[action*="/cart/add"] input[name=id]');
+    if(!fed) {
+      const candidates=all(forms).filter(primary);
+      const linked=candidates.filter(e=>e.form && e.form===input.form);
+      if(linked.length) inputs=linked;
+      else {
+        inputs=[];
+        for(let p=label.parentElement;p&&!inputs.length;p=p.parentElement)
+          inputs=candidates.filter(e=>p.contains(e));
+      }
+    }
+    const formIds=inputs.map(e=>e.value);
+    const prices=all(priceSelector).filter(el=>visible(el)&&primary(el));
+    const price=prices.length===1?prices[0]:null;
+    const amounts=text(price).match(/\$\s*[\d,]+\.\d{2}/g)||[];
+    const checked=input.checked && (!fed || input.matches('main input[type=radio]:checked'));
+    const current=fed?[]:all('[data-option-selected-value="1"]').filter(el=>visible(el)&&primary(el)).map(text);
+    const selected=checked && current.every(x=>x===option) && state.variant===sku &&
+      formIds.length>=(fed?2:1) && formIds.every(v=>v===sku);
+    return {...state,option:labelText(label),optionId:fed?input.dataset.optionValueId:input.value,
+      checked,selected,formIds,current,selector,center:center(label),uncovered:atCenter(label),
+      price:amounts.length===1?amounts[0]:null,priceCenter:price?center(price):null,
+      priceVisible:!!price&&atCenter(price)};
+  }
   const offerKeys = {
     MERACH:'bundle|free christmas|tiered savings|spend .*save',
     FED:'copy code|early access|% off|use code',
@@ -86,7 +164,7 @@ async function collect({products, root}) {
     Major:'mystery box|reward points|save \\$|% off'
   };
   const expectedLabel = {
-    MERACH:/^spec$/i, FED:/^(view included products(\s*[·•:–-]?\s*3 items?)?|3 items?)$/i,
+    MERACH:/^spec$/i, FED:/^view included products\s*[·•:–-]?\s*3 items?$/i,
     Mikolo:/^product overview$/i, Major:/^package designer$/i
   };
   // 仅使用页面当前公开文字提供定位线索，禁止脚本推算选中变体或成交价。
@@ -118,14 +196,16 @@ async function collect({products, root}) {
     return '';
   });
   // 只点击匹配唯一、未处于选中状态、无跳转或提交行为的公开展示控件。
-  function control({source}) {
+  function control({source,id}) {
     const rx=new RegExp(source,'i');
-    const nodes=[...document.querySelectorAll('button, [role=button], [role=tab], summary')].filter(n=>{
+    const query=id==='MERACH'?'button.pd-tabs__tab[role=tab][data-pd-tab="2"]':
+      id==='FED'?'main button[type=button]':'button, [role=button], [role=tab], summary';
+    const nodes=[...document.querySelectorAll(query)].filter(n=>{
       const text=(n.innerText||'').trim().replace(/\s+/g,' ');
       const r=n.getBoundingClientRect();
       const label=n.getAttribute('aria-label');
-      if (/^3 items?$/i.test(text) && !/SH1 Strength Training Package/i.test(n.parentElement?.parentElement?.innerText||'')) return false;
-      return rx.test(text) && (!label||rx.test(label)) && !n.matches(':disabled,[aria-disabled=true],[aria-selected=true],[aria-expanded=true]') &&
+      const labelMatches=!label||rx.test(label)||(id==='FED'&&/^view included products$/i.test(label));
+      return rx.test(text) && labelMatches && !n.matches(':disabled,[aria-disabled=true],[aria-selected=true],[aria-expanded=true]') &&
         !n.closest('a,form,[form],[formaction],[role=link],[contenteditable=true]') && !n.hasAttribute('href') &&
         r.width>0 && r.height>0 && getComputedStyle(n).visibility==='visible' &&
         !/add.to.cart|checkout|buy.now|payment|subscribe|sign.in|login|submit|confirm/i.test([n.id,n.className,n.getAttribute('onclick')].join(' '));
@@ -136,7 +216,9 @@ async function collect({products, root}) {
     const visible=node.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
     // 直接使用已复核的文字，避免按坐标误点弹出层。
     const text=node.innerText.trim().replace(/\s+/g,' ');
-    return {text,visible,center:rect.top+rect.height/2,selector:node.tagName.toLowerCase()+':text-is("'+text+'")'};
+    const selector=id==='MERACH'?'loc=role:tab[name="SPEC"]':
+      (id==='FED'?query:node.tagName.toLowerCase())+':text-is("'+text+'")';
+    return {text,visible,center:rect.top+rect.height/2,selector};
   }
 
   for(const viewport of [[390,844],[1440,900]]) for(const product of products) {
@@ -146,21 +228,42 @@ async function collect({products, root}) {
     manifest.captures.push(row);
     const warn=message=>{if(!row.warnings.includes(message))row.warnings.push(message);};
     const valid=m=>m.client[0]===width && m.client[1]===height;
+    const stacked=product.id==='MERACH'||product.id==='FED';
+    let verified=false;
+    const inspect=async()=>{
+      const s=await page.evaluate(readStack,product);
+      if(!samePdp(s.url,product.url)) throw Error('配重规格核对时商品页改变');
+      return s;
+    };
+    const confirm=async(name='')=>{
+      const s=await inspect();
+      if(!s.selected||!s.price||s.price!==row.selection?.price||(name==='价格'&&!s.priceVisible)){
+        row.lastCheck=s;
+        throw Error(s.problem||'配重单机规格、主价或价格区可见性未通过复核，停止该项');
+      }
+      return s;
+    };
     const shot=async(name,fullPage=false)=>{
       const before=await measure();
       if(!samePdp(before.url,product.url)) throw Error('最终页面与目标不符');
+      if(stacked) before.selection=await confirm(name);
       const file=dir+String(row.shots.length+1).padStart(2,'0')+'-'+name+'.png';
       const at=now();
       await page.screenshot({path:root+'/'+file,fullPage});
       const after=await measure();
+      if(stacked) after.selection=await confirm(name);
+      // FED 在自然滚动时会更新锚点。查询参数（尤其 variant）仍须一致。
+      const documentUrl=url=>stacked?url.split('#')[0]:url;
+      if(!valid(before)||!valid(after)||documentUrl(before.url)!==documentUrl(after.url))
+        throw Error('视口或 URL 改变，重新核对');
       const bytes=await fs.readFile(root+'/'+file);
       if(bytes.toString('hex',0,8)!=='89504e470d0a1a0a') throw Error('截图格式异常');
       row.shots.push({name,file,at,before,after,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
       row.images[name]=file;
       await save();
-      if (!valid(before)||!valid(after)||before.url!==after.url) throw Error('视口或 URL 改变，重新核对');
     };
     const text=async name=>{
+      if(stacked&&verified) await confirm();
       const {body,...signals}=await copy();
       const file=dir+name+'.txt';
       await fs.writeFile(root+'/'+file,body,{flag:'wx'});
@@ -189,6 +292,7 @@ async function collect({products, root}) {
       const state=await stopOnBlocker();
       if(state==='stop') throw Error('SITE_STOP');
       if(state) throw Error('有遮挡，未继续操作');
+      if(stacked&&verified) await confirm();
     };
     const wheelTo=async find=>{
       for(let step=0; step<42; step++){
@@ -207,13 +311,56 @@ async function collect({products, root}) {
     const handleOverlay=async name=>{
       const reason=await stopOnBlocker();
       if(!reason || reason==='stop') return reason;
-      await shot(name);
+      if(!stacked||verified) await shot(name);
+      else warn('选中配重单机前的弹窗未作为该规格证据');
       if(reason!=='促销弹窗') return reason;
       // 仅针对已识别的优惠订阅提示尝试一次 Escape，不填写表单或点击同意。
       await page.waitForTimeout(800);
       await page.keyboard.press('Escape');
       await waitReady();
       return stopOnBlocker();
+    };
+    const selectStack=async()=>{
+      await guard();
+      row.optionClicked=false;
+      let initial=await inspect();
+      if(initial.problem) throw Error(initial.problem);
+      if(!initial.checked){
+        await page.mouse.move(Math.round(width*.5),Math.round(height*.56),{label:'定位 规格 选项区'});
+        const aligned=await wheelTo(async()=>(await inspect()).center);
+        await waitReady();
+        await guard();
+        initial=await inspect();
+        if(!aligned||initial.problem||!initial.uncovered)
+          throw Error(initial.problem||'配重单选标签被遮挡或不在视口内');
+        if(!initial.checked){
+          await page.click(initial.selector,{label:'选择 配重 单机版',timeout:2500});
+          row.optionClicked=true;
+        }
+      }
+      // 选项、主表单、URL 和主价可能异步更新。连续两次读数一致才采集。
+      let previous=null;
+      for(let attempt=0;attempt<7;attempt++){
+        await waitReady();
+        await guard();
+        const s=await inspect();
+        const ready=s.selected&&s.price&&(!row.optionClicked||!initial.price||s.price!==initial.price);
+        if(ready&&previous===s.price){
+          delete row.lastCheck;
+          row.selection=s;
+          row.final_url=s.url;
+          verified=true;
+          await page.keyboard.press('Home');
+          await waitReady();
+          await guard();
+          const first=await measure();
+          if(!valid(first)||first.scrollY!==0) throw Error('未回到页顶或视口不符，首屏缺失');
+          return;
+        }
+        previous=ready?s.price:null;
+        row.lastCheck=s;
+      }
+      throw Error(row.lastCheck.problem||'配重选项、主表单、URL 或主价未同步，禁止回落到旧规格');
     };
     try {
       await fs.mkdir(root+'/'+dir,{recursive:true});
@@ -231,7 +378,11 @@ async function collect({products, root}) {
       await waitReady();
       const gate=await handleOverlay('首次弹窗');
       if(gate==='stop') return;
-      if(gate) {await text('遮挡');continue;}
+      if(gate) {if(stacked) throw Error('遮挡未消除，未选择配重规格');await text('遮挡');continue;}
+      if(stacked){
+        if(row.warnings.includes('首屏标题或价格未及时加载')) throw Error('商品页未就绪，未选择配重规格');
+        await selectStack();
+      }
       const signals=await text('默认');
       await shot('首屏');
       if((signals.country && signals.country!=='US') || (signals.currency && signals.currency!=='USD') ||
@@ -245,6 +396,7 @@ async function collect({products, root}) {
         const blocked=await stopOnBlocker();
         if(blocked==='stop')return;
         if(blocked)break;
+        if(stacked) await confirm();
         const pos=await measure();
         if(pos.scrollY+height>=pos.height-2)break;
         await page.mouse.wheel(0,Math.round(height*.84),{label:'依次 查看 页面模块'});
@@ -261,7 +413,9 @@ async function collect({products, root}) {
       await shot('全页',true);
       await text('滚动后');
       for (const [name,pattern] of [['价格','\\$\\s*\\d[0-9,]{3,}\\.\\d{2}'],['促销',offerKeys[product.id]||'% off|copy code|auto.applied']]) {
-        const found=await wheelTo(()=>page.evaluate(pattern=>{
+        const found=stacked&&name==='价格'
+          ? await wheelTo(async()=>(await confirm()).priceCenter)
+          : await wheelTo(()=>page.evaluate(pattern=>{
           const rx=new RegExp(pattern,'i');
           const targets=[...document.querySelectorAll('main *,[role=main] *')].filter(n=>{
             if(n.children.length>5 || !n.textContent || n.textContent.length>180 || !rx.test(n.textContent.trim()))return false;
@@ -272,12 +426,13 @@ async function collect({products, root}) {
           const box=targets[0].getBoundingClientRect();return box.top+box.height/2;
         },pattern));
         if(found) {await waitReady(); await guard(); await shot(name);}
+        else if(stacked&&name==='价格') throw Error('未能定位配重单机主价，不使用悬浮栏或套餐价格');
         else warn(name+'区未定位，请补图');
       }
       if (!product.preset || !expectedLabel[product.id]) {warn('自定义商品需在同一空间人工核对控件并补拍');continue;}
-      const source=expectedLabel[product.id].source;
-      const aligned=await wheelTo(async()=>(await page.evaluate(control,{source}))?.center);
-      const target=aligned && await page.evaluate(control,{source});
+      const options={source:expectedLabel[product.id].source,id:product.id};
+      const aligned=await wheelTo(async()=>(await page.evaluate(control,options))?.center);
+      const target=aligned && await page.evaluate(control,options);
       if(!target) {warn('未找到唯一安全展示控件，请手动补拍 '+product.action);continue;}
       await waitReady();
       await guard();
@@ -287,7 +442,7 @@ async function collect({products, root}) {
       if(gate2) continue;
       await page.waitForTimeout(800);
       await guard();
-      const checked=await page.evaluate(control,{source});
+      const checked=await page.evaluate(control,options);
       if(!checked?.visible || checked.selector!==target.selector || !samePdp(await page.url(),product.url)) {
         warn('入口被遮挡或发生变化，请人工补核');continue;
       }
@@ -299,6 +454,7 @@ async function collect({products, root}) {
       warn('请对照前后图确认控件响应及状态');
     } catch(e) {
       const msg=String(e.message||e).slice(0,500);
+      if(stacked) row.status='缺项，待复核';
       if(msg==='SITE_STOP') return;
       warn(msg);
       if(/\b(401|403|429)\b|captcha|too many requests|access denied/i.test(msg)) {

@@ -3,22 +3,22 @@
     {
       "id": "MERACH",
       "brand": "MERACH",
-      "model": "P16 PRO",
+      "model": "P16 Elite",
       "role": "自家对照",
       "url": "https://merachfit.com/products/all-in-one-angled-smith-machine-p16",
-      "sku": "50711497015471",
-      "spec": "PRO · 挂片版",
+      "sku": "50711497048239",
+      "spec": "Weight Stack · 2 × 145 lb",
       "before": "Description",
       "action": "SPEC"
     },
     {
       "id": "FED",
       "brand": "FED Fitness",
-      "model": "SH1",
+      "model": "SH1 Pro",
       "role": "竞品",
       "url": "https://www.fedfitness.com/products/all-in-one-smith-machine-with-adjustable-bar-path",
-      "sku": "53982942134561",
-      "spec": "SH1 · Plate-Loaded",
+      "sku": "53982942167329",
+      "spec": "Weight Stack · 2 × 88 lb",
       "before": "SH1 Strength Training Package",
       "action": "View included products · 3 items"
     },

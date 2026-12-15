@@ -41,10 +41,12 @@ printf '%s\n' "$R"
 
 | 执行者 | 示例商品 | 仅在自己的会话内执行 |
 |---|---|---|
-| 主 Agent | MERACH P16 PRO | `node tools/capture.mjs "$R/jobs/MERACH" --only MERACH` |
-| 子 Agent A | FED SH1 | `node tools/capture.mjs "$R/jobs/FED" --only FED` |
+| 主 Agent | MERACH P16 Elite | `node tools/capture.mjs "$R/jobs/MERACH" --only MERACH` |
+| 子 Agent A | FED SH1 Pro | `node tools/capture.mjs "$R/jobs/FED" --only FED` |
 | 子 Agent B | Mikolo ANUBIS 2.0 Ultimate | `node tools/capture.mjs "$R/jobs/Mikolo" --only Mikolo` |
 | 子 Agent C | Major Fitness Heritage B17 | `node tools/capture.mjs "$R/jobs/Major" --only Major` |
+
+**固定配重单机**。MERACH 选 `ELITE With Dual 145lbs Weight Stacks`，核实变体 `50711497048239`。FED 选 `SH1 Pro - Weight Stacks & Plate Loaded`，核实变体 `53982942167329`。两者均需检查选中标签、页面地址和主购买表单中的编号。选中后才是本项目的默认状态。MERACH 以 Pay Now 主价为准，顶部浮条可能仍显示原款价格。FED 将单机标价、用码展示价和三件套金额分开记录。若目标规格无法确认，记为缺项，不能用打开页面时的默认挂片版代替。
 
 **子 Agent 提示词**
 

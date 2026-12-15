@@ -63,7 +63,26 @@ function repoUrl(value) {
 }
 const titleFor = (p) => [p.brand, p.model].filter(Boolean).join(' ');
 const completeCount = (r) => r.items.length * views.length * 2;
-const shortName = (p) => p.model || p.brand;
+const shortName = (p) => {
+  const model = p.model || p.brand;
+  return p.id === 'Mikolo' ? model.replace(/ Ultimate$/, '') : model;
+};
+function productUrl(p) {
+  if (!['MERACH', 'FED'].includes(p.id) || !/^\d+$/.test(p.sku)) return p.url;
+  const url = new URL(p.url);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('variant', p.sku);
+  return url.href;
+}
+function comparison(r, rows) {
+  const [base, other] = r.items;
+  if (!rows[0] || !rows[1] || ![base, other].every((p) => /\bweight\s+stacks?\b/i.test(p.spec)))
+    return '仅比较单机标价，优惠和套餐价另列。';
+  const gap = rows[0] === rows[1] ? '两款标价相同' : '后者标价' + delta(r, 1);
+  return shortName(base) + ' 和 ' + shortName(other) + ' 均为配重块版单机，' + gap +
+    '。比较时还需核对实际配置和促销条件。';
+}
 const matchSample = (d) =>
   d.imageLayout === 'p16' &&
   d.runs[0].items.map((p) => p.id).join(',') === 'MERACH,FED,Mikolo,Major';
@@ -147,7 +166,7 @@ function Picture({ i, db, p, status }) {
           <Tag size="sm">竞品</Tag>
         </div>
       )}
-      <Link variant="quiet" external className="out" href={p.url} aria-label={p.model + ' 官网'}>
+      <Link variant="quiet" external className="out" href={productUrl(p)} aria-label={p.model + ' 官网'}>
         <span className="sr-only">商品官网</span>
       </Link>
     </div>
@@ -157,9 +176,7 @@ function PriceChart({ runs, r, example }) {
   const [g, set] = useState(0);
   const rows = r.items.map((p) => (p.priceAsOf === r.date && isPrice(p) ? num(p.price) : 0)),
     max = Math.max(...rows, 1);
-  const labels1 = example
-    ? ['MERACH P16 PRO', 'FED SH1', 'Mikolo ANUBIS', 'Major B17']
-    : r.items.map(shortName);
+  const labels1 = r.items.map((p) => example ? p.id + ' ' + shortName(p) : shortName(p));
   return (
     <Card
       className="panel"
@@ -182,14 +199,7 @@ function PriceChart({ runs, r, example }) {
               </div>
             ))}
           </div>
-          <p className="muted chartFoot">
-            {example && rows[0] && rows[1]
-              ? '同为挂片版，SH1 ' +
-                (rows[0] === rows[1] ? '与基准同价' : '比 P16 ' + delta(r, 1)) +
-                '。'
-              : ''}
-            仅比较标价，优惠和套餐价另列。
-          </p>
+          <p className="muted chartFoot">{comparison(r, rows)}</p>
         </>
       ) : (
         <Trend runs={runs} />
@@ -308,15 +318,6 @@ function Upcoming({ up, go }) {
     </Card>
   );
 }
-function promoLine(text) {
-  const short = {
-    '黑黄两色 15% OFF，$2,550 起': '黑黄款 8.5 折，$2,550 起',
-    '已减 $200，满 $2,500 赠盲盒': '已减 $200，满额赠盲盒',
-    '用码展示 $1,799.99，未核销': '用码展示 $1,799.99',
-    '组合购分三档，$575 是首付': '阶梯满减，另有 2 件赠品',
-  };
-  return Object.hasOwn(short, text) ? short[text] : text;
-}
 function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
   return (
     <>
@@ -366,12 +367,12 @@ function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
                       ? '上次价格'
                       : i
                         ? example
-                          ? '对比 P16'
+                          ? '对比 ' + labels[0]
                           : '对比基准'
                         : '标价口径',
                   value: delta(r, i),
                 },
-                { label: '公开优惠', value: example ? promoLine(p.short) : p.short },
+                { label: '公开优惠', value: p.short || p.offer || '待核对' },
               ]}
               onDetail={() => detail(i)}
               detailText="查看详情"
@@ -664,7 +665,7 @@ function Details({ p }) {
             symbol="$"
           />
         </div>
-        <Link external variant="brand" href={p.url}>
+        <Link external variant="brand" href={productUrl(p)}>
           商品官网
         </Link>
       </div>
@@ -739,6 +740,7 @@ function saveCsv(r) {
       '采集日期',
       '商品',
       '固定规格',
+      '变体 ID',
       '标价 USD',
       '价格日期',
       '划线价 USD',
@@ -756,6 +758,7 @@ function saveCsv(r) {
       r.date,
       p.brand + ' ' + p.model,
       p.spec,
+      p.sku,
       isPrice(p) ? num(p.price) : '',
       p.priceAsOf,
       p.cross ? num(p.cross) : '',
@@ -767,7 +770,7 @@ function saveCsv(r) {
       p.note,
       p.valid,
       p.reason,
-      p.url,
+      productUrl(p),
     ]),
   ];
   const csv = cells
@@ -839,11 +842,9 @@ function App({ db, stamp, error }) {
   const repo = repoUrl(db.repo),
     zip = repo + '/archive/refs/heads/main.zip';
   const example = matchSample(db);
-  const labels = db.runs[0].items.map((p) =>
-    example && p.id === 'Mikolo' ? 'ANUBIS 2.0' : shortName(p),
-  );
-  const titles = db.runs[0].items.map((p, i) => titleFor({ ...p, model: labels[i] }));
-  const title = (example ? 'P16' : labels[0]) + ' 竞品监控';
+  const labels = r.items.map(shortName);
+  const titles = r.items.map((p, i) => titleFor({ ...p, model: labels[i] }));
+  const title = labels[0] + ' 竞品监控';
   useEffect(() => {
     document.title = title + ' · 美国站';
   }, [title]);
