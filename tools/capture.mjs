@@ -27,7 +27,12 @@ const batch=products.filter(p=>p.id===selected);
 if (!arg || (flag && (flag!=='--only' || !selected || !batch.length)) || extra.length || (!check && !flag))
   throw Error('用法：node tools/capture.mjs <全新绝对目录> --only <商品id> 或 --check [--only <商品id>]');
 const assigned=flag?batch:products;
+// 只检查任务入口的主机名，包含渠道子域、地区站与常见短链。官网正文、路径和变体参数不参与匹配。
+const channelHost=/(^|\.)(?:(?:amazon|amzn|walmart|walmrt)\.(?:(?:co|com)\.)?(?:com|asia|[a-z]{2})|a\.co|walm\.art|wmt\.co|wmt\.us)$/i;
 for (const p of assigned) {
+  const host=new URL(p.url).hostname.replace(/\.+$/,'');
+  if(channelHost.test(host))
+    throw Error(p.id+' 的目标是 Amazon 或 Walmart 渠道，请由用户手动使用截图工具截图，不启动官网采集');
   if(Object.hasOwn(stackSkus,p.id) && (!p.preset || p.sku!==stackSkus[p.id]))
     throw Error(p.id+' 配重单机站点或变体与已核对的选项不符，停止采集');
 }

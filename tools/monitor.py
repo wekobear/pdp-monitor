@@ -100,10 +100,10 @@ def due(now):
 # A new review belongs to one date and one ordered set of variants.
 # Only this allow-listed document may enter the public snapshot.
 PLATFORMS = ('Amazon', 'Walmart')
-PLATFORM_STATES = ('待核实','暂未售卖','待核规格','访问受限','未找到同款','已核实')
+PLATFORM_STATES = ('待用户截图','待核实','暂未售卖','待核规格','访问受限','未找到同款','已核实')
 def review_template(day, products):
     return dict(date=day,skus=[p['sku'] for p in products],summary='',pricing='',nextCheck='',
-                experience=[],channels=[dict(platform=x,status='待核实',listing='',note='') for x in PLATFORMS])
+                experience=[],channels=[dict(platform=x,status='待用户截图',listing='',note='本轮未收到用户手动截图。') for x in PLATFORMS])
 
 def create_review(folder,day,products):
     dest=folder/'公开结论.json'
@@ -138,24 +138,45 @@ def validate_review(review,run):
     for row,name in zip(channels,PLATFORMS):
         need(isinstance(row,dict),'渠道记录应为对象')
         matched=row.get('status')=='已核实'
-        fields(row,['platform','status','listing','note']+(['seller','price','terms','image'] if matched else []))
+        fields(row,['platform','status','listing','note']+(['seller','price','terms','source','captured'] if matched else []))
         need(row['platform']==name and row['status'] in PLATFORM_STATES,'请核对渠道和状态')
         text_field(row,'note',150)
         listing=row['listing']
         need(listing=='' or re.fullmatch(r'[A-Z0-9]{10}' if name=='Amazon' else r'[0-9]{5,18}',listing),'只接受 ASIN 或 Walmart 商品编号')
         if matched:
             need(listing and re.fullmatch(r'[0-9]{1,7}\.\d{2}',row['price']) and float(row['price'])>0,'渠道报价须有编号与明确美元金额')
-            for key in ('seller','terms','image'):text_field(row,key,120)
-            need(row['image']==name+' '+listing and
-                 sum(a['label']==row['image'] for a in products[0]['support'])==1,
-                 '渠道图须用平台名、空格和商品编号唯一标识，不能借用官网图')
+            for key in ('seller','terms'):text_field(row,key,120)
+            need(row['source']=='用户手动截图' and row['captured']==run['date'],
+                 '渠道只采信用户当日手动截图，日期不明请保持待核实')
     return review
+
+def require_private_screenshot(folder, platform):
+    # Raw user images stay outside docs, including their paths and metadata.
+    from PIL import Image
+    root=folder/'渠道截图'
+    source=root/platform
+    need(not root.is_symlink() and source.is_dir() and not source.is_symlink(),
+         platform+' 缺少当轮私有截图目录，请留空报价')
+    for f in source.iterdir():
+        if f.is_symlink() or not f.is_file() or f.suffix.lower() not in ('.jpg','.jpeg','.png','.webp'):
+            continue
+        try:
+            with Image.open(f) as im:
+                if im.format not in ('JPEG','PNG','WEBP'):continue
+                im.verify()
+                return
+        except (ValueError,OSError,SyntaxError):
+            continue
+    raise ValueError(platform+' 缺少用户手动截图，请按缺项处理，不要自动访问渠道')
 
 def attach_review(folder,run):
     path=folder/'公开结论.json'
     if path.is_file():
         need(not path.is_symlink(),'公开结论须为本轮的独立文件')
         run['review']=validate_review(read(path),run)
+        for channel in run['review']['channels']:
+            if channel['status']=='已核实':
+                require_private_screenshot(folder,channel['platform'])
     return run
 
 def draft(folder):
@@ -183,6 +204,7 @@ def image(folder,src,item,view,pending):
     from PIL import Image
     need(isinstance(src,str) and src.startswith('证据/'+item+'/'+view+'/') and '..' not in src and '全页' not in src,'请仅选用复核过的同商品、同视口局部截图')
     orig=folder/src
+    need(not orig.is_symlink() and '渠道截图' not in orig.resolve().parts,'禁止导出渠道原图或软链接')
     need(orig.resolve().parent==(folder/'证据'/item/view).resolve() and folder in orig.resolve().parents and orig.suffix.lower()=='.png','证据路径异常')
     if src in pending:return pending[src][0]
     with Image.open(orig) as im:
@@ -236,6 +258,7 @@ def import_run(file,prior):
             need(p['reason'],'请说明缺项，勿写原始错误日志')
             run['issues'].append(p['brand']+' · '+p['reason'])
         for a in src.get('support',[]):
+            need(not re.search(r'Amazon|Walmart|渠道截图',a['label'],re.I),'用户截图不得作为官网公开补充图')
             view=Path(a['path']).parent.name
             need(view in VIEWS,'补充图视口异常')
             need('默认' in p['verified'][view],'补充图需有同端已复核的默认页')

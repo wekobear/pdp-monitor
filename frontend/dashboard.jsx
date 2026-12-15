@@ -326,7 +326,7 @@ function currentQuote(run, platform) {
     return { price: num(p.price), date: run.date, key: [run.market,run.currency,p.id,p.sku] };
   }
   const c = run.review?.channels.find(x => x.platform === platform);
-  if (c?.status !== '已核实') return null;
+  if (c?.status !== '已核实' || c.source !== '用户手动截图' || c.captured !== run.date) return null;
   return { price: num(c.price), date: run.date,
     key: [run.market,run.currency,p.id,p.sku,c.platform,c.listing,c.seller,c.terms] };
 }
@@ -406,21 +406,21 @@ function ReviewPanel({ r, prior }) {
             })}
           </div>}
           {active===2 && <>
-            <p>{shortName(own)} · {own.spec}。仅比较同款单机，平台报价需匹配商品编号、卖家和价格条件。</p>
+            <p>{shortName(own)} · {own.spec}。Amazon 和 Walmart 仅采用用户手动截图。AI 不访问平台，原图留在本机。</p>
             <div className="reviewGrid channelQuotes">{[{platform:'官网'}, ...review.channels].map(c => {
               const direct = c.platform==='官网', now=currentQuote(r,c.platform);
               const url=direct ? productUrl(own) : c.listing && (c.platform==='Amazon' ?
                 'https://www.amazon.com/dp/' : 'https://www.walmart.com/ip/') + c.listing;
               const delta=now && !direct && quote ? Math.round(now.price*100)-Math.round(quote.price*100) : null;
-              const photo=direct ? views.map(v => own.images[v]?.['价格']).find(Boolean) :
-                own.support.find(s => s.label===c.image)?.path;
+              const photo=direct && views.map(v => own.images[v]?.['价格']).find(Boolean);
               return <article key={c.platform}>
                 <h3>{c.platform} · {now ? money(now.price) : c.status || '待核实'}</h3>
                 <p>{channelChange(r,prior,c.platform)}</p>
                 {delta!==null && <p>{delta===0?'与官网标价相同':'比官网标价'+(delta<0?'低 ':'高 ')+money(Math.abs(delta)/100)}</p>}
                 {c.seller && <p>{c.seller} · {c.terms}</p>}
+                {now && !direct && <p>{c.captured} · {c.source}</p>}
                 <p>{direct ? (now ? own.conditions : '本轮未确认官网报价。') : c.note}</p>
-                {url && <Link href={url} variant="brand" external>{c.listing || '查看官网'}</Link>}
+                {url && <Link href={url} variant="brand" external>{direct ? '查看官网' : '手动打开 · '+c.listing}</Link>}
                 {photo && now && <Link href={photo} variant="brand" external>报价截图</Link>}
               </article>;
             })}</div>

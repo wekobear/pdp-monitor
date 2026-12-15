@@ -4,7 +4,7 @@
 
 ## 直接复制给主 Agent
 
-> 先读 README.md、manual/SOP.md、manual/visitor-check.md、config/products.json 和 config/schedule.json，说明本次目标和你能实际操作的工具。先校验现有快照，完整解压后打开 docs/index.html，报告最新日期、合格数、缺项、证据数量和变动。没有权限执行时，只分析收到的材料，区分实际完成和待本机执行的操作。
+> Amazon 和 Walmart 仅由用户自己截图，所有 AI 不得访问渠道。先读 README.md、manual/SOP.md、manual/visitor-check.md、config/products.json 和 config/schedule.json，说明本次目标和你能实际操作的工具。先校验现有快照，完整解压后打开 docs/index.html，报告最新日期、合格数、缺项、证据数量和变动。没有权限执行时，只分析收到的材料，区分实际完成和待本机执行的操作。
 >
 > 仅在要求采集时使用 Ego Lite。我方商品由主 Agent 负责。给其余三款各派一名子 Agent，每人独立工作区、独立目录，分别交回双端证据和缺项。主 Agent 检查每一组证据，按同规格、同视口、同状态与上次成功记录比较，汇总一次并更新网页。仅在明确指定仓库并授权后推送，用实际网址核验。只报告可证实的事实，分开写体验判断和运营假设。
 
@@ -76,7 +76,7 @@ python3 -B tools/monitor.py draft "$R"
 
 ### 按日期写结论
 
-`draft` 同时生成 `$R/公开结论.json`。主 Agent 阅读 [平台访客截图流程](manual/visitor-check.md)，根据当轮截图逐项填写。不要让官网采集脚本访问平台。示例中 MERACH 的 [Amazon 候选链接](https://www.amazon.com/dp/B0HFXKWHNF) 只供核对，尚未确认配重版单机报价。Walmart 据运营反馈暂未售卖，收到新增信息再查。更换项目后按新商品重新确定渠道。
+`draft` 同时生成 `$R/公开结论.json`。Amazon 与 Walmart 只由用户本人使用截图工具截图。主 Agent 和子 Agent 均不得访问、搜索、预览或自动截图渠道，用户发来链接也不自动打开。主 Agent 按 [手动截图与读图说明](manual/visitor-check.md) 读取用户提供的图片。P16 示例中 Amazon 的 B0HFXKWHNF 只作候选编号，Walmart 据运营反馈暂未售卖。没有用户新图时记「待用户截图」或保留已确认的暂未售卖状态，不填价格，不阻塞官网发布。更换项目后重新指定渠道。
 
 | 字段 | 要求 |
 |---|---|
@@ -85,7 +85,7 @@ python3 -B tools/monitor.py draft "$R"
 | `experience` | 每个完整商品至少一条，最多共八条。填 `id`、`topic`、`view`、`image`、`observed`、`suggestion`。视口取 390x844 或 1440x900，图片填对应局部图键名或补充图标签，观察事实与建议分开 |
 | `channels` | 按 Amazon、Walmart 顺序填写。保留 `platform`、`status`、`listing`（十位 ASIN 或 Walmart 数字 ID，无则空字符串）和 `note`。未确认时不增加价格字段。状态见访客流程 |
 
-已核实渠道另加 `seller`、`terms`、`price`、`image`。条款按固定格式写地区、运费、身份、优惠和可售状态，标价填两位小数的美元数字字符串，不带千分位或货币符号。自家商品的 `support` 增加复核后的同视口局部图，`label` 与 `image` 必须同为平台名、一个空格、商品编号。相关补图的标签也应以平台名开头。无可公开证据时保持待核实。
+已核实渠道另加 `seller`、`terms`、`price`、`source`、`captured`。来源固定为「用户手动截图」，日期为当轮北京时间 YYYY-MM-DD。条件按固定格式写市场、运费、身份、优惠门槛和可售状态，单机标价填两位小数的美元数字字符串。只在私有轮次目录 `$R/渠道截图/Amazon/` 或 `$R/渠道截图/Walmart/` 存放用户原图，支持原尺寸 PNG、JPEG、WebP。不得把渠道图放入官网的 `images`、`support` 或 Git 仓库。公开网页仅展示核实后的商品信息和脱敏判断。
 
 体验记录示例（按实际证据替换）
 
@@ -102,7 +102,7 @@ python3 -B tools/monitor.py import-run "$R/待复核.json" --reviewed
 python3 -B tools/monitor.py check
 ```
 
-用浏览器打开 `docs/index.html`，检查新日期、缺项、价格日期、前后证据、历史以及导出的 CSV。展开本轮价格、购买体验与渠道，核对截图链接。切换到旧日期，确认没有使用新一轮结论。报告应含执行结果、实质变化、体验判断、运营假设、归档与发布状态。Eagle 和通知为可选步骤，本仓库不会自行发送消息。
+用浏览器打开 `docs/index.html`，检查新日期、缺项、价格日期、前后证据、历史以及导出的 CSV。展开本轮价格、购买体验与渠道，核对官网截图链接和渠道来源。不要打开平台链接。切换到旧日期，确认没有使用新一轮结论。报告应含执行结果、实质变化、体验判断、运营假设、归档与发布状态。Eagle 和通知为可选步骤，本仓库不会自行发送消息。
 
 ## 5. 每轮只发布一次
 
