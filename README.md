@@ -15,6 +15,8 @@
 
 ## 先看结果
 
+网页顶部按日期展示「本轮结论」。展开**价格竞争力**看各款单机标价和适用条件，展开**购买体验**看选版、套餐与价格同步的对照图，展开**渠道价格**核对官网、Amazon、Walmart 的同款记录。渠道没有前次可比报价时不判断涨跌。查看 [访客截图核验指令](manual/visitor-check.md)。
+
 完整解压后双击 `docs/index.html`。页面可以离线回看历史、查看价格、切换手机和桌面截图、导出 CSV。保留整个 `docs` 目录。首轮建立基线，之后的变动才有前后证据。某项缺失时，页面标注缺项与价格所属日期。
 
 把压缩包和这句话放进支持文件的 AI 对话中即可开始。
@@ -43,7 +45,8 @@ flowchart TD
     Q --> V{与上次成功记录可比吗}
     V -->|可比| C[记录实际变化和前后图]
     V -->|缺项| H[标注原因并保留旧基线]
-    C & H --> A[本地归档并逐图复核公开范围]
+    C & H --> X[主 Agent 核对渠道截图并写本轮价格和体验结论]
+    X --> A[本地留存运营判断并逐图复核公开范围]
     A --> P[一次提交到 main 并核验 Pages]
 ```
 
@@ -72,4 +75,4 @@ python3 -B tools/new_project.py ../my-monitor --repo OWNER/my-monitor
 | [docs/evidence](docs/evidence) | 经复核的局部 WebP，按 SHA-256 去重 |
 | [docs/assets](docs/assets) | 看板、品牌素材与可离线读取的历史索引 |
 
-仅发布可公开的商品事实与局部证据。完整原图、评论者照片、个人资料、内部日历与原始日志留在本地。图片和品牌标识的权利归各自权利人。页面使用 [MERACH Design System](https://github.com/wekobear/merach-design-system)。
+仅发布可公开的商品事实、局部证据与基于这些证据的体验和价格分析。完整原图、评论者照片、个人资料、内部日历与原始日志留在本地。图片和品牌标识的权利归各自权利人。页面使用 [MERACH Design System](https://github.com/wekobear/merach-design-system)。

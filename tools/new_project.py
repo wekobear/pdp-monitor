@@ -19,7 +19,7 @@ cfg = json.loads((source/'config/schedule.json').read_text(encoding='utf-8'))
 cfg.update(repo=args.repo, campaigns=[])
 target.mkdir(parents=True)
 for pattern in ('.gitignore','.gitattributes','README.md','AI_START.md','requirements.txt',
-                'config/products.json','manual/SOP.md','manual/workflow.*',
+                'config/products.json','manual/SOP.md','manual/visitor-check.md','manual/workflow.*',
                 'tools/*.py','tools/capture.mjs','frontend/*.jsx','frontend/*.css',
                 'frontend/*.mjs','frontend/*.sh','frontend/README.md',
                 'docs/index.html','docs/.nojekyll','docs/assets/dashboard.*',

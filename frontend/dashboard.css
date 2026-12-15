@@ -833,3 +833,36 @@ footer.shell .inlineRow {
     display: none;
   }
 }
+
+/* Per-round decisions and the screenshots behind them */
+.reviewCard { min-width: 0; }
+.roundReview { padding: 18px 20px; line-height: 1.65; overflow-wrap: anywhere; }
+.roundReview h2 { font-size: 18px; font-weight: 650; }
+.roundReview h2 svg { color: var(--merach-primary-text); }
+.roundReview p + p, .roundReview h3 + p { margin-top: 5px; }
+.roundReview h3 { font-size: 15px; }
+.roundReview a { display:inline-flex; align-items:center; min-height: 32px; margin-right: 16px; }
+.reviewLead { display: grid; grid-template-columns: 1.45fr 1fr; gap: 24px; margin: 10px 0 12px; }
+.reviewFocus { border-left: 1px solid var(--separator); padding-left: 24px; }
+.reviewFocus p { display: inline; margin-right: 8px; }
+.reviewFocus b { display: block; margin-bottom: 3px; }
+.reviewFocus a { min-height: 24px; }
+.reviewActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reviewActions button[aria-expanded=true] svg { transform: rotate(90deg); }
+#reviewBody:not([hidden]) { margin-top: 16px; border-top: 1px solid var(--separator); padding-top: 16px; }
+.reviewGrid { display: grid; gap: 18px 32px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.reviewGrid.channelQuotes { grid-template-columns: repeat(3,minmax(0,1fr)); }
+p + .reviewGrid { margin-top: 14px; }
+@media (max-width: 850px) {
+  .roundReview { padding: 14px; }
+  .reviewLead,.reviewGrid,.reviewGrid.channelQuotes { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .reviewFocus, .reviewGrid article+article { padding: 10px 0 0; border-left: none; border-top:1px solid var(--separator); }
+  .reviewActions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .reviewActions:has(:nth-child(4)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .reviewActions button { padding-inline: 3px; min-height:44px; font-size:13px; gap:2px; }
+  .roundReview a { min-height: 44px; }
+}
+@media (max-width: 365px) {
+  .reviewActions button svg { display:none; }
+  .reviewActions button { font-size:12px; }
+}

@@ -97,6 +97,67 @@ def due(now):
     return dict(date=today.isoformat(),reasons=reason,complete=done,due=bool(reason and not done and now.hour>=9),
                 next=next((d for d in days if d['date']>today.isoformat() or (d['date']==today.isoformat() and not done and now.hour<9)),None))
 
+# A new review belongs to one date and one ordered set of variants.
+# Only this allow-listed document may enter the public snapshot.
+PLATFORMS = ('Amazon', 'Walmart')
+PLATFORM_STATES = ('待核实','暂未售卖','待核规格','访问受限','未找到同款','已核实')
+def review_template(day, products):
+    return dict(date=day,skus=[p['sku'] for p in products],summary='',pricing='',nextCheck='',
+                experience=[],channels=[dict(platform=x,status='待核实',listing='',note='') for x in PLATFORMS])
+
+def create_review(folder,day,products):
+    dest=folder/'公开结论.json'
+    if not dest.exists():put(dest,encode(review_template(day,products)))
+
+def validate_review(review,run):
+    def fields(obj,keys):
+        need(isinstance(obj,dict) and set(obj)==set(keys),'结论字段与模板不符，内部建议请另存')
+    def text_field(obj,key,limit=280):
+        value=clean(obj[key],limit)
+        need(value and value==obj[key],'请复核结论字段 '+key)
+    products=run['items']
+    fields(review,review_template(run['date'],products))
+    need(review['date']==run['date'] and review['skus']==[p['sku'] for p in products],'结论与当轮日期或规格不一致')
+    for key in ('summary','pricing','nextCheck'):text_field(review,key)
+    ux=review['experience']
+    need(isinstance(ux,list) and len(ux)<=8,'体验核对列表不正确')
+    by_id={p['id']:p for p in products}
+    covered=set()
+    for entry in ux:
+        fields(entry,['id','topic','view','image','observed','suggestion'])
+        need(entry['id'] in by_id and entry['view'] in VIEWS,'体验证据的商品或视口无效')
+        for key in ('topic','observed','suggestion','image'):text_field(entry,key,50 if key in ('topic','image') else 280)
+        product=by_id[entry['id']]
+        key=entry['image']
+        need(key in product['images'][entry['view']] and key!='全页' or
+             any(a['label']==key for a in product['support']),'体验观察缺少对应局部证据')
+        covered.add(entry['id'])
+    need(all(p['id'] in covered for p in products if p['valid']==4),'每款完整商品须提供一项有图的购买体验对照')
+    channels=review['channels']
+    need(isinstance(channels,list) and len(channels)==2,'请逐项说明两个预留渠道的状态')
+    for row,name in zip(channels,PLATFORMS):
+        need(isinstance(row,dict),'渠道记录应为对象')
+        matched=row.get('status')=='已核实'
+        fields(row,['platform','status','listing','note']+(['seller','price','terms','image'] if matched else []))
+        need(row['platform']==name and row['status'] in PLATFORM_STATES,'请核对渠道和状态')
+        text_field(row,'note',150)
+        listing=row['listing']
+        need(listing=='' or re.fullmatch(r'[A-Z0-9]{10}' if name=='Amazon' else r'[0-9]{5,18}',listing),'只接受 ASIN 或 Walmart 商品编号')
+        if matched:
+            need(listing and re.fullmatch(r'[0-9]{1,7}\.\d{2}',row['price']) and float(row['price'])>0,'渠道报价须有编号与明确美元金额')
+            for key in ('seller','terms','image'):text_field(row,key,120)
+            need(row['image']==name+' '+listing and
+                 sum(a['label']==row['image'] for a in products[0]['support'])==1,
+                 '渠道图须用平台名、空格和商品编号唯一标识，不能借用官网图')
+    return review
+
+def attach_review(folder,run):
+    path=folder/'公开结论.json'
+    if path.is_file():
+        need(not path.is_symlink(),'公开结论须为本轮的独立文件')
+        run['review']=validate_review(read(path),run)
+    return run
+
 def draft(folder):
     need(folder!=ROOT and ROOT not in folder.parents,'请在仓库外保存原始证据')
     folder.mkdir(exist_ok=True,parents=True)
@@ -115,7 +176,8 @@ def draft(folder):
         items.append(item)
     put(dest,encode(dict(end=(read(manifest).get('end') if manifest.is_file() else None) or datetime.now(TZ).isoformat(timespec='seconds'),market='US',currency='USD',
                          signed_in=False,browser='Ego Lite',products=items)))
-    print('已生成待复核.json，未标记合格、未写入网页。')
+    create_review(folder,read(dest)['end'][:10],items)
+    print('已生成待复核.json 和公开结论.json，复核后再导入。')
 
 def image(folder,src,item,view,pending):
     from PIL import Image
@@ -194,7 +256,7 @@ def import_run(file,prior):
         run['items'].append(p)
     run['count']=len({s for s,_ in pending.values()})
     run['changes']=compare(prior,run)
-    return run,pending
+    return attach_review(file.parent,run),pending
 
 def compare(prior,run):
     """Use the last successful observation per SKU, viewport, state and evidence field."""
@@ -237,6 +299,7 @@ def generate(rows,check=False):
         d=date.fromisoformat(r['date'])
         need(r['folder']=='data/'+d.isoformat() and (not n or r['date']>rows[n-1]['date']),'快照日期异常')
         need(len(r['items'])==len(ref) and r['changes']==compare(rows[:n],r),'变化记录不可复现')
+        if 'review' in r:validate_review(r['review'],r)
         imgs=set()
         for p,prod in zip(r['items'],ref):
             need(all(p[k]==prod[k] for k in IDENTITY),'配置与快照不一致，请勿混用不同项目')
@@ -289,6 +352,7 @@ def main():
         need(args.reviewed,'先核对证据、移除私人信息，复核后使用 --reviewed')
         if rows:generate(rows,True)
         row,pending=import_run(args.record.resolve(),rows)
+        need('review' in row,'请完成同一目录的公开结论.json 后再导入')
         for name,content in pending.values():put(SITE/name,content)
         rows.append(row)
     generate(rows,args.op=='check')

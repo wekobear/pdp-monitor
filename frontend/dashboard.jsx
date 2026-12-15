@@ -318,6 +318,119 @@ function Upcoming({ up, go }) {
     </Card>
   );
 }
+// Limit comparisons to previously verified quotes for the same SKU and offer.
+function currentQuote(run, platform) {
+  const p = run.items[0];
+  if (platform === '官网') {
+    if (p.priceAsOf !== run.date || !(num(p.price) > 0)) return null;
+    return { price: num(p.price), date: run.date, key: [run.market,run.currency,p.id,p.sku] };
+  }
+  const c = run.review?.channels.find(x => x.platform === platform);
+  if (c?.status !== '已核实') return null;
+  return { price: num(c.price), date: run.date,
+    key: [run.market,run.currency,p.id,p.sku,c.platform,c.listing,c.seller,c.terms] };
+}
+function channelChange(r, prior, name) {
+  const now = currentQuote(r,name);
+  if (!now) return '无可比报价，无法判断涨跌';
+  const old = prior.map(run => currentQuote(run,name)).reverse().find(q =>
+    q && q.date < now.date && q.key.length === now.key.length &&
+    q.key.every((part,i) => part === now.key[i]));
+  if (!old) return '首个可比报价，尚不能判断降价';
+  const diff = Math.round(now.price*100) - Math.round(old.price*100);
+  return '较 ' + old.date + ' 的 ' + money(old.price) +
+    (diff ? (diff < 0 ? ' 降低 ' : ' 上涨 ') + money(Math.abs(diff)/100) : ' 持平');
+}
+function reviewImage(p, view, key) {
+  return p.images[view]?.[key] || p.support.find(s => s.label === key)?.path;
+}
+function ReviewPanel({ r, prior }) {
+  const [active, setActive] = useState(-1);
+  const review = r.review;
+  if (!review) return null;
+  const own = r.items[0], quote = currentQuote(r,'官网');
+  const rows = r.items.filter(p => p.priceAsOf === r.date && num(p.price)>0);
+  const lowest = rows.length>1 && quote && rows.every(p => num(p.price)>=quote.price);
+  const tied = lowest && rows.slice(1).some(p => num(p.price)===quote.price);
+  const focus = review.experience.find(e => e.id === own.id);
+  const tabs = ['价格竞争力','购买体验','渠道价格'];
+  return (
+    <Card padded={false} className="reviewCard">
+      <section aria-label="本轮结论" className="roundReview">
+        <div className="inlineRow">
+          <h2 className="inlineRow"><ChartLine size={20}/>本轮结论</h2>
+          {lowest && <Tag intent="brand" size="sm">{rows.length} 款中单机标价{tied?'并列':''}最低</Tag>}
+        </div>
+        <div className="reviewLead">
+          <div><p>{review.summary}</p><p>{review.pricing}</p></div>
+          {focus && <div className="reviewFocus">
+            <b>{focus.topic}</b>
+            <p>{focus.observed}</p>
+            <Link href={reviewImage(own,focus.view,focus.image)} variant="brand" external>{focus.image==='切换规格后的价格差异'?'切换后':'查看截图'}</Link>
+            {focus.image==='切换规格后的价格差异' && own.images[focus.view]?.['价格'] &&
+              <Link href={own.images[focus.view]['价格']} variant="brand" external>直达对照</Link>}
+          </div>}
+        </div>
+        <div className="reviewActions" role="group" aria-label="展开本轮分析">
+          {tabs.map((title,i) => <Button key={title} size="sm"
+            variant={active===i ? 'soft':'outline'} aria-expanded={active===i}
+            aria-controls="reviewBody" onClick={() => setActive(active===i ? -1:i)}
+            iconRight={<ChevronRight size={15}/>}>{title}</Button>)}
+        </div>
+        <div id="reviewBody" hidden={active===-1}>
+          {active===0 && <>
+            <p><b>复核重点　</b>{review.nextCheck}</p>
+            <div className="reviewGrid">{r.items.map(p => <article key={p.id}>
+              <h3>{shortName(p)} · {rows.includes(p) ? money(p.price):'本轮未核实'}</h3>
+              {rows.includes(p) && <><p>{p.offer}</p><p>{p.conditions}</p>
+                {views.map(v => p.images[v]?.['促销'] && <Link key={v} variant="brand" external
+                  href={p.images[v]['促销']}>{v===views[0]?'手机':'桌面'}优惠</Link>)}</>}
+            </article>)}</div>
+          </>}
+          {active===1 && <div className="reviewGrid">
+            {!review.experience.length && <p>本轮缺少可核对的购买区截图。</p>}
+            {review.experience.map((entry,i) => {
+              const p = r.items.find(item => item.id === entry.id);
+              return <article key={i}>
+                <h3>{p.brand} · {entry.topic}</h3>
+                <p>{entry.observed}</p><p><b>建议　</b>{entry.suggestion}</p>
+                <Link href={reviewImage(p,entry.view,entry.image)} variant="brand" external>
+                  {entry.view===views[0]?'手机':'桌面'}截图</Link>
+                {entry.image!=='价格' && p.images[entry.view]?.['价格'] &&
+                  <Link href={p.images[entry.view]['价格']} variant="brand" external>主价</Link>}
+                {entry.image!=='交互后' && p.images[entry.view]?.['交互后'] &&
+                  <Link href={p.images[entry.view]['交互后']} variant="brand" external>展开明细</Link>}
+                {p.support.filter(a => a.label!==entry.image && !/Amazon|Walmart/i.test(a.label))
+                  .map(a => <Link key={a.path} href={a.path} variant="brand" external>{a.label}</Link>)}
+              </article>;
+            })}
+          </div>}
+          {active===2 && <>
+            <p>{shortName(own)} · {own.spec}。仅比较同款单机，平台报价需匹配商品编号、卖家和价格条件。</p>
+            <div className="reviewGrid channelQuotes">{[{platform:'官网'}, ...review.channels].map(c => {
+              const direct = c.platform==='官网', now=currentQuote(r,c.platform);
+              const url=direct ? productUrl(own) : c.listing && (c.platform==='Amazon' ?
+                'https://www.amazon.com/dp/' : 'https://www.walmart.com/ip/') + c.listing;
+              const delta=now && !direct && quote ? Math.round(now.price*100)-Math.round(quote.price*100) : null;
+              const photo=direct ? views.map(v => own.images[v]?.['价格']).find(Boolean) :
+                own.support.find(s => s.label===c.image)?.path;
+              return <article key={c.platform}>
+                <h3>{c.platform} · {now ? money(now.price) : c.status || '待核实'}</h3>
+                <p>{channelChange(r,prior,c.platform)}</p>
+                {delta!==null && <p>{delta===0?'与官网标价相同':'比官网标价'+(delta<0?'低 ':'高 ')+money(Math.abs(delta)/100)}</p>}
+                {c.seller && <p>{c.seller} · {c.terms}</p>}
+                <p>{direct ? (now ? own.conditions : '本轮未确认官网报价。') : c.note}</p>
+                {url && <Link href={url} variant="brand" external>{c.listing || '查看官网'}</Link>}
+                {photo && now && <Link href={photo} variant="brand" external>报价截图</Link>}
+              </article>;
+            })}</div>
+          </>}
+        </div>
+      </section>
+    </Card>
+  );
+}
+
 function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
   return (
     <>
@@ -338,6 +451,7 @@ function Overview({ db, r, index, up, go, detail, titles, labels, example }) {
           }
         />
       )}
+      <ReviewPanel key={r.date} r={r} prior={db.runs.slice(0,index)} />
       <div className="mpGrid">
         {r.items.map((p, i) => {
           const changes = r.changes.filter((c) => c.id === p.id);
