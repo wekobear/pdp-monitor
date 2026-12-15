@@ -1,0 +1,48 @@
+{
+  "products": [
+    {
+      "id": "MERACH",
+      "brand": "MERACH",
+      "model": "P16 PRO",
+      "role": "自家对照",
+      "url": "https://merachfit.com/products/all-in-one-angled-smith-machine-p16",
+      "sku": "50711497015471",
+      "spec": "PRO · 挂片版",
+      "before": "Description",
+      "action": "SPEC"
+    },
+    {
+      "id": "FED",
+      "brand": "FED Fitness",
+      "model": "SH1",
+      "role": "竞品",
+      "url": "https://www.fedfitness.com/products/all-in-one-smith-machine-with-adjustable-bar-path",
+      "sku": "53982942134561",
+      "spec": "SH1 · Plate-Loaded",
+      "before": "SH1 Strength Training Package",
+      "action": "View included products · 3 items"
+    },
+    {
+      "id": "Mikolo",
+      "brand": "Mikolo",
+      "model": "ANUBIS 2.0 Ultimate",
+      "role": "竞品",
+      "url": "https://gym-mikolo.com/products/anubis™-2-0-ultimate-smith-machine-functional-trainer-with-dual-weight-stacks",
+      "sku": "50774691184938",
+      "spec": "Ultimate · Black · Machine Only",
+      "before": "SPECIFICATIONS",
+      "action": "PRODUCT OVERVIEW"
+    },
+    {
+      "id": "Major",
+      "brand": "Major Fitness",
+      "model": "Heritage B17",
+      "role": "竞品",
+      "url": "https://www.majorfitness.com/products/heritage-series-b17-all-in-one-functional-trainer-with-smith-machine",
+      "sku": "44876079530041",
+      "spec": "Tactical Black · 单机",
+      "before": "单机及套餐卡",
+      "action": "Package Designer"
+    }
+  ]
+}

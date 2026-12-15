@@ -1,0 +1,283 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "美国站竞品 PDP 监控流程",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "security": {
+          "label": "条件核对"
+        },
+        "frontend": {
+          "label": "页面采集"
+        },
+        "database": {
+          "label": "证据与基线"
+        },
+        "backend": {
+          "label": "差异判断"
+        },
+        "external": {
+          "label": "人工补充"
+        },
+        "messagebus": {
+          "label": "事件处理"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "run",
+      "label": "逐项判断"
+    },
+    {
+      "id": "action",
+      "label": "对应处理"
+    }
+  ],
+  "phases": [
+    {
+      "id": "prepare",
+      "label": "确认范围与采集",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "match",
+      "label": "核查证据与基线",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "conclude",
+      "label": "判断变化与归档",
+      "fromCol": 4,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "intake",
+    "capture",
+    "check",
+    "lookup",
+    "compare",
+    "event"
+  ],
+  "nodes": [
+    {
+      "id": "intake",
+      "lane": "run",
+      "col": 0,
+      "type": "security",
+      "label": "核对商品",
+      "sublabel": "美国站链接与规格"
+    },
+    {
+      "id": "capture",
+      "lane": "run",
+      "col": 1,
+      "type": "frontend",
+      "label": "双端截图",
+      "sublabel": "Ego Lite · 存本地"
+    },
+    {
+      "id": "check",
+      "lane": "run",
+      "col": 2,
+      "type": "security",
+      "label": "核验证据",
+      "sublabel": "视口、状态与内容"
+    },
+    {
+      "id": "lookup",
+      "lane": "run",
+      "col": 3,
+      "type": "database",
+      "label": "查找基线",
+      "sublabel": "同条件上次记录"
+    },
+    {
+      "id": "compare",
+      "lane": "run",
+      "col": 4,
+      "type": "backend",
+      "label": "比对差异",
+      "sublabel": "价格、优惠与功能"
+    },
+    {
+      "id": "event",
+      "lane": "run",
+      "col": 5,
+      "type": "messagebus",
+      "label": "登记变化",
+      "sublabel": "合并同一事件"
+    },
+    {
+      "id": "candidate",
+      "lane": "action",
+      "col": 0,
+      "type": "external",
+      "label": "仅列候选",
+      "sublabel": "等人工确认链接"
+    },
+    {
+      "id": "manual",
+      "lane": "action",
+      "col": 1,
+      "type": "external",
+      "label": "请人工补图",
+      "sublabel": "仍用 Ego Lite"
+    },
+    {
+      "id": "hold",
+      "lane": "action",
+      "col": 2,
+      "type": "security",
+      "label": "保留原基线",
+      "sublabel": "记原因并复核"
+    },
+    {
+      "id": "first",
+      "lane": "action",
+      "col": 3,
+      "type": "database",
+      "label": "首次建基线",
+      "sublabel": "本次不判变化"
+    },
+    {
+      "id": "stable",
+      "lane": "action",
+      "col": 4,
+      "type": "database",
+      "label": "仅存本地",
+      "sublabel": "更新基线，不通知"
+    },
+    {
+      "id": "archive",
+      "lane": "action",
+      "col": 5,
+      "type": "database",
+      "label": "Eagle 归档",
+      "sublabel": "失败记待导入"
+    }
+  ],
+  "edges": [
+    {
+      "from": "intake",
+      "to": "capture",
+      "label": "已确认",
+      "route": "straight",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "capture",
+      "to": "check",
+      "label": "已留图",
+      "route": "straight",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "check",
+      "to": "lookup",
+      "label": "合格",
+      "route": "straight",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "lookup",
+      "to": "compare",
+      "label": "可比",
+      "route": "straight",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "compare",
+      "to": "event",
+      "label": "实质变化",
+      "route": "straight",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "intake",
+      "to": "candidate",
+      "label": "未确认",
+      "role": "branch"
+    },
+    {
+      "from": "capture",
+      "to": "manual",
+      "label": "无法操作",
+      "route": "straight",
+      "role": "branch",
+      "labelDy": 34
+    },
+    {
+      "from": "check",
+      "to": "hold",
+      "label": "失败或存疑",
+      "route": "straight",
+      "role": "error",
+      "variant": "security",
+      "labelDy": 34
+    },
+    {
+      "from": "lookup",
+      "to": "first",
+      "label": "首次采集",
+      "route": "straight",
+      "role": "branch",
+      "labelDy": 34
+    },
+    {
+      "from": "compare",
+      "to": "stable",
+      "label": "无实质变化",
+      "route": "straight",
+      "role": "branch",
+      "labelDy": 34
+    },
+    {
+      "from": "event",
+      "to": "archive",
+      "label": "前后图去重",
+      "route": "straight",
+      "role": "branch",
+      "labelDy": 34
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "按视口和状态分开比较",
+      "items": [
+        "移动端 390×844，桌面端 1440×900。",
+        "默认和指定展开状态分别留图，人工补图也须核验。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "每轮都写本地日志",
+      "items": [
+        "截图和日志可读后，才用本次合格记录更新基线。",
+        "优惠照录原文与条件，不能推算实际到手价。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "仅在通知已启用时发送",
+      "items": [
+        "确认实质变化，或同一项连续两轮计划采集失败。",
+        "同轮重试不重复计数，归档和发送结果分开记录。"
+      ]
+    }
+  ]
+}

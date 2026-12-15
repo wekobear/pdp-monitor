@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.csv text eol=lf
+docs/assets/dashboard.* linguist-generated
+docs/assets/history.js linguist-generated

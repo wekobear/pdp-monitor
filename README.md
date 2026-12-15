@@ -1,0 +1,66 @@
+# 美国站商品详情页监控
+
+[打开监控网页](https://wekobear.github.io/pdp-monitor/) · [下载完整 ZIP](https://github.com/wekobear/pdp-monitor/archive/refs/heads/main.zip) · [交给 AI 的指令](AI_START.md) · [操作手册与证据标准](manual/SOP.md)
+
+用同一规格、同一视口、同一展示状态的截图，核对标价、公开优惠、商品功能和交互变化。示例以 MERACH P16 PRO 为自家对照，跟踪 FED SH1、Mikolo ANUBIS 2.0 Ultimate 和 Major Fitness Heritage B17。标价按美国站未登录访客看到的美元金额记录，未验证结账价。
+
+## 先看结果
+
+完整解压后双击 `docs/index.html`。页面可以离线回看历史、查看价格、切换手机和桌面截图、导出 CSV。保留整个 `docs` 目录。首轮建立基线，之后的变动才有前后证据。某项缺失时，页面标注缺项与价格所属日期。
+
+把压缩包和这句话放进支持文件的 AI 对话中即可开始。
+
+> 请先读 AI_START.md 和 manual/SOP.md，在副本里复现现有监控网页，核对最新一轮的 4 款商品、16 项状态、证据图和价格日期。告诉我实际验证了哪些内容。先不要访问商品页或发布。若只能分析附件，请据实列出缺项和可交给本机执行的步骤。
+
+有 Python 3.9+ 时，在解压后的根目录执行以下命令。重建示例只用标准库，不访问商品页。
+
+```sh
+python3 -B tools/monitor.py check
+python3 -B tools/monitor.py build
+python3 -B tools/monitor.py due
+```
+
+## 一轮如何执行
+
+```mermaid
+flowchart TD
+    D{北京时间 09:00 是否命中} -->|未命中或已完成| S[结束]
+    D -->|同日合并| R[主 Agent 创建私有轮次目录]
+    R --> M[主 Agent · MERACH]
+    R --> F[子 Agent · FED]
+    R --> K[子 Agent · Mikolo]
+    R --> B[子 Agent · Major]
+    M & F & K & B --> Q[主 Agent 合并清单并检查双端截图]
+    Q --> V{与上次成功记录可比吗}
+    V -->|可比| C[记录实际变化和前后图]
+    V -->|缺项| H[标注原因并保留旧基线]
+    C & H --> A[本地归档并逐图复核公开范围]
+    A --> P[一次提交到 main 并核验 Pages]
+```
+
+每月 1 日、15 日固定采集。需要加采时，按活动**上线前 15 个自然日、上线当天**执行，多个原因同日只采一次。公开样例仅含常规日期。内部日历请放在仓库外，由本机调度器判断。公开档期可写进 [config/schedule.json](config/schedule.json) 的 `campaigns` 数组，例如 `[{"name":"演示活动","launch":"2028-03-01"}]`。修改后运行 `build`，这会把日历一起写入网页。
+
+GitHub Pages 只展示静态结果。定时任务需在有 Ego Lite、文件权限和 GitHub 推送权限的机器上运行，每天北京时间 09:00 先检查日期。任务提示词、工具要求、各 Agent 的命令、失败恢复见 [AI_START.md](AI_START.md)。下载 ZIP 不会获得原作者的定时任务或登录状态。
+
+## 复刻到自己的项目
+
+- **沿用四款示例和历史**。Fork 后克隆自己的仓库，把 `config/schedule.json` 的 `repo` 改为自己的 `OWNER/NAME`。运行 `build` 和 `check`，单独提交配置和索引修改。在仓库设置的 Pages 里选择 `main` 分支下的 `/docs`。
+- **从新基线开始**。在原项目根目录运行下面的命令。把示例仓库名换成自己的。新目录不含原图、历史、定时任务或 Git 远端。确认 [商品清单](config/products.json) 的顺序、商品地址、规格编号和控件，第一款为自家对照。用 [执行指令](AI_START.md) 导入首轮后才能打开新网页。首次建仓时另行检查 README 链接、品牌标识与公开范围。
+
+```sh
+python3 -B tools/new_project.py ../my-monitor --repo OWNER/my-monitor
+```
+
+当前模板限定美国站、USD、4 款商品、每款 1 个固定变体与 1 个展示控件。每款用 390×844 和 1440×900 两个视口，各看默认与交互后。替换站点后，自动点击仅对已经核对过的示例控件生效，其他控件需要在同一空间检查并补拍。修改展示界面见 [前端构建说明](frontend/README.md)，数据更新无需重新编译界面。
+
+## 文件与公开范围
+
+| 路径 | 用途 |
+|---|---|
+| [manual/SOP.md](manual/SOP.md) · [流程图](manual/workflow.png) · [编辑源文件](manual/workflow.json) | 采集、对比和交接标准 |
+| [tools](tools) | 采集、合并、复核导入、重建、增量发布及上线校验 |
+| [docs/data](docs/data) | 每日快照和双端 CSV，保留原有日期 |
+| [docs/evidence](docs/evidence) | 经复核的局部 WebP，按 SHA-256 去重 |
+| [docs/assets](docs/assets) | 看板、品牌素材与可离线读取的历史索引 |
+
+仅发布可公开的商品事实与局部证据。完整原图、评论者照片、个人资料、内部日历与原始日志留在本地。图片和品牌标识的权利归各自权利人。页面使用 [MERACH Design System](https://github.com/wekobear/merach-design-system)。

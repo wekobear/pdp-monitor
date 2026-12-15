@@ -1,0 +1,296 @@
+"""Build a static, portable snapshot. Private captures never belong in Git."""
+import argparse
+import csv
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / 'docs'
+DATA = SITE / 'data'
+HISTORY = SITE / 'assets/history.js'
+TZ = timezone(timedelta(hours=8))
+VIEWS = ('390x844', '1440x900')
+STATES = ('默认', '交互后')
+DEFAULT = ('首屏', '价格', '促销', '交互前')
+IDENTITY = ('id', 'brand', 'model', 'role', 'url', 'sku', 'spec', 'before', 'action')
+TEXT = ('price', 'cross', 'offer', 'raw', 'conditions', 'feature', 'after', 'popup', 'short', 'note')
+FIELDS = {'price': ('标价','价格'), 'cross': ('划线价','价格'), 'offer': ('公开优惠','促销'),
+          'conditions': ('优惠条件','促销'), 'raw': ('优惠原文','促销'),
+          'feature': ('产品功能','交互前'), 'after': ('页面交互','交互后'), 'popup': ('弹窗优惠','弹窗')}
+# Public fields are selected explicitly. The operator must also review the images.
+PRIVATE = re.compile(r'(?i)(?:https?://|file:/{2}|/(?:users|home|private|var)/|[a-z]:[\\/]|\S+@\S+\.\w+|feishu\.cn|larksuite\.com|github_pat_|gh[pousr]_|(?:token|cookie|password)\s*[:=]|<script|[\x00-\x08])')
+IMAGE_NAME = re.compile(r'evidence/[0-9a-f]{64}\.webp')
+
+def read(f):
+    return json.loads(f.read_text(encoding='utf-8'))
+
+def encode(obj):
+    return (json.dumps(obj,ensure_ascii=False,indent=2)+'\n').encode()
+
+def put(f,blob):
+    if f.is_file() and f.read_bytes()==blob:
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    temp=f.with_suffix(f.suffix+'.part')
+    temp.write_bytes(blob)
+    temp.replace(f)
+
+def need(ok,why):
+    if not ok:
+        raise ValueError(why)
+
+def clean(value,limit=1200):
+    need(isinstance(value,str) and len(value)<=limit and not PRIVATE.search(value),'公开字段含链接、隐私、路径或长度异常，请先检查')
+    return value.strip()
+
+def digest(content):
+    return hashlib.sha256(content).hexdigest()
+
+def inputs():
+    products=read(ROOT/'config/products.json')['products']
+    need(len(products)==4 and len({p['id'] for p in products})==4,'需要四个不同的商品 ID，第一款为对照')
+    for p in products:
+        need(set(p)==set(IDENTITY) and re.fullmatch(r'[A-Za-z0-9_-]{1,36}',p['id']),'请核对产品字段')
+        u=urlsplit(p['url'])
+        need(u.scheme=='https' and u.hostname and not u.username and not u.password and not u.query and not u.fragment,'请使用无跟踪参数的公开 HTTPS 网址')
+        for k in IDENTITY:
+            if k!='url':
+                need(clean(p[k],180),k+' 为空')
+    return products
+
+def calendar(start,end):
+    cfg=read(ROOT/'config/schedule.json')
+    need(re.fullmatch(r'[\w.-]+/[\w.-]+',cfg['repo']),'repo 需为 owner/name')
+    need(cfg['timezone']=='Asia/Shanghai' and cfg['clock']=='09:00','此版按北京时间 09:00 执行')
+    days={}
+    def add(d,reason):
+        if d>=start:
+            group=days.setdefault(d,[])
+            if reason not in group:group.append(reason)
+    items=[]
+    for event in cfg['campaigns']:
+        name=clean(event['name'],60)
+        launch=date.fromisoformat(event['launch'])
+        early=launch-timedelta(days=int(cfg['lead_days']))
+        items.append(dict(name=name,early=early.isoformat(),launch=launch.isoformat()))
+        add(early,name+' · 上线前 '+str(cfg['lead_days'])+' 天')
+        add(launch,name+' · 上线当天')
+        end=max(end,launch.year)
+    for year in range(start.year,end+1):
+        for m in range(1,13):
+            for day in cfg['regular']:
+                add(date(year,m,day),'常规采集')
+    return dict(repo=cfg['repo'],plan={'items':items},calendar=[dict(date=d.isoformat(),reasons=days[d]) for d in sorted(days)])
+
+def due(now):
+    today=now.date()
+    days=calendar(today,today.year+1)['calendar']
+    reason=next((d['reasons'] for d in days if d['date']==today.isoformat()),[])
+    done=(DATA/today.isoformat()/'snapshot.json').is_file()
+    return dict(date=today.isoformat(),reasons=reason,complete=done,due=bool(reason and not done and now.hour>=9),
+                next=next((d for d in days if d['date']>today.isoformat() or (d['date']==today.isoformat() and not done and now.hour<9)),None))
+
+def draft(folder):
+    need(folder!=ROOT and ROOT not in folder.parents,'请在仓库外保存原始证据')
+    folder.mkdir(exist_ok=True,parents=True)
+    dest=folder/'待复核.json'
+    need(not dest.exists(),'草稿已存在，请沿用原文件')
+    manifest=folder/'采集清单.json'
+    rows=read(manifest)['captures'] if manifest.is_file() else []
+    items=[]
+    for ref in inputs():
+        item=dict(ref,images={},verified={},support=[],reason='')
+        item.update({k:'' for k in TEXT})
+        for view in VIEWS:
+            row=next((r for r in rows if r['product']==ref['id'] and 'x'.join(map(str,r['viewport']))==view),{})
+            item['images'][view]=row.get('images',{})
+            item['verified'][view]=[]
+        items.append(item)
+    put(dest,encode(dict(end=(read(manifest).get('end') if manifest.is_file() else None) or datetime.now(TZ).isoformat(timespec='seconds'),market='US',currency='USD',
+                         signed_in=False,browser='Ego Lite',products=items)))
+    print('已生成待复核.json，未标记合格、未写入网页。')
+
+def image(folder,src,item,view,pending):
+    from PIL import Image
+    need(isinstance(src,str) and src.startswith('证据/'+item+'/'+view+'/') and '..' not in src and '全页' not in src,'请仅选用复核过的同商品、同视口局部截图')
+    orig=folder/src
+    need(orig.resolve().parent==(folder/'证据'/item/view).resolve() and folder in orig.resolve().parents and orig.suffix.lower()=='.png','证据路径异常')
+    if src in pending:return pending[src][0]
+    with Image.open(orig) as im:
+        need(im.format=='PNG' and im.size==tuple(map(int,view.split('x'))),'截图须为实际视口对应的 1x PNG，长图留在本地')
+        buf=io.BytesIO()
+        im.convert('RGB').save(buf,format='WEBP',quality=88,method=4)
+    content=buf.getvalue()
+    path='evidence/'+digest(content)+'.webp'
+    pending[src]=(path,content)
+    return path
+
+def import_run(file,prior):
+    doc=read(file)
+    need(doc['market']=='US' and doc['currency']=='USD' and doc['signed_in'] is False and doc['browser']=='Ego Lite','站点、币种、登录态或采集方式不符')
+    dt=datetime.fromisoformat(doc['end'])
+    need(dt.utcoffset()==timedelta(hours=8),'end 必须是北京时间并标明 +08:00')
+    day=dt.date().isoformat()
+    need(dt.date()<=datetime.now(TZ).date(),'不能将未来日期写成已采集')
+    need(not prior or day>prior[-1]['date'],'日期已存在或早于最后一轮，请检查后重试发布，不重复导入')
+    refs=inputs()
+    need(len(doc['products'])==len(refs),'商品列表不完整')
+    pending={}
+    scheduled=next((d['reasons'] for d in calendar(dt.date(),dt.year)['calendar'] if d['date']==day), [])
+    run=dict(date=day,time=dt.strftime('%H:%M'),folder='data/'+day,market='US',currency='USD',signed_in=False,browser='Ego Lite',
+             reasons=['首轮基线'] if not prior else scheduled or ['定期采集'],items=[],valid=0,issues=[],changes=[])
+    for i,(src,ref) in enumerate(zip(doc['products'],refs)):
+        pid=ref['id']
+        need(all(src[k]==ref[k] for k in IDENTITY if k!='url') and src['url'].split('?')[0]==ref['url'],'规格或控件不一致，请另建基线')
+        p=dict(ref,images={},verified={},asof=day,support=[],valid=0,reason='')
+        p.update({k:clean(src.get(k,'')) for k in TEXT})
+        for view in VIEWS:
+            imgs=src['images'][view]
+            if 'verified' in src:
+                states=src['verified'][view]
+            else:
+                hits=[r for r in doc.get('baselines',[]) if r['product']==pid and 'x'.join(map(str,r['viewport']))==view and r['variant']==ref['sku'] and r['baseline']=='首次建基线']
+                states=[r['state'] for r in hits]
+            need(isinstance(states,list) and set(states)<=set(STATES) and len(set(states))==len(states),'状态异常')
+            p['verified'][view]=states
+            p['valid']+=len(states)
+            pictures=p['images'][view]={}
+            keys=list(DEFAULT) if '默认' in states else []
+            if '交互后' in states:keys.append('交互后')
+            if '弹窗' in imgs and '默认' in states:keys.append('弹窗')
+            for k in keys:
+                pictures[k]=image(file.parent,imgs[k],pid,view,pending)
+        if p['valid']<4:
+            p['reason']=clean(src.get('reason',''),240)
+            need(p['reason'],'请说明缺项，勿写原始错误日志')
+            run['issues'].append(p['brand']+' · '+p['reason'])
+        for a in src.get('support',[]):
+            view=Path(a['path']).parent.name
+            need(view in VIEWS,'补充图视口异常')
+            need('默认' in p['verified'][view],'补充图需有同端已复核的默认页')
+            path=image(file.parent,a['path'],pid,view,pending)
+            if a['label']=='首次弹窗':p['images'][view]['弹窗']=path
+            else:p['support'].append(dict(label=clean(a['label'],80),path=path))
+        if any('默认' in st for st in p['verified'].values()):
+            need(re.fullmatch(r'(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}',p['price']) and all(p[k] for k in ['feature','conditions','offer','raw','short']),'标价、优惠条件或功能未填写')
+            if p['cross']:need(re.fullmatch(r'[0-9,]+\.\d{2}',p['cross']),'划线价格式错误')
+            p['priceAsOf']=day
+        else:
+            need(prior,'首轮每款至少需要一端有效默认页')
+            previous=prior[-1]['items'][i]
+            for k in ['price','priceAsOf','cross','offer','raw','short','conditions','feature','popup']:
+                p[k]=previous[k]
+        if any('交互后' in st for st in p['verified'].values()):need(p['after'],'缺少交互结果')
+        run['valid']+=p['valid']
+        run['items'].append(p)
+    run['count']=len({s for s,_ in pending.values()})
+    run['changes']=compare(prior,run)
+    return run,pending
+
+def compare(prior,run):
+    """Use the last successful observation per SKU, viewport, state and evidence field."""
+    events={}
+    for i,p in enumerate(run['items']):
+        for v in VIEWS:
+            for k,(label,img) in FIELDS.items():
+                state='交互后' if k=='after' else '默认'
+                if state not in p['verified'][v] or img not in p['images'][v]:continue
+                old=next((r['items'][i] for r in reversed(prior) if state in r['items'][i]['verified'][v] and img in r['items'][i]['images'][v] and r['items'][i][k]!='未验证'),None)
+                if not old or p[k]=='未验证' or old[k]==p[k]:continue
+                if k in ('price','cross') and p[k].replace(',','')==old[k].replace(',',''):continue
+                if k=='popup' and not (old[k] and p[k]):continue
+                if k=='raw' and (old['offer']!=p['offer'] or old['conditions']!=p['conditions']):continue
+                if k=='conditions' and old['offer']!=p['offer']:continue
+                key=(p['id'],label,old[k],p[k])
+                event=events.setdefault(key,dict(id=p['id'],label=label,old=old[k] or '未展示',new=p[k] or '未展示',fromDate=old['asof'],pairs=[]))
+                event['pairs'].append(dict(view=v,fromDate=old['asof'],old=old['images'][v][img],new=p['images'][v][img]))
+    return list(events.values())
+
+def log(row):
+    out=io.StringIO()
+    writer=csv.writer(out,lineterminator='\n')
+    writer.writerow(['日期','时间 UTC+8','商品','型号','规格','变体','视口','合格状态','标价 USD','价格日期','划线价 USD','公开优惠','优惠条件','功能','交互结果','缺项','商品网址'])
+    for p in row['items']:
+        for v,states in p['verified'].items():
+            line=[row['date'],row['time'],p['brand'],p['model'],p['spec'],"'"+p['sku'],v,' / '.join(states) or '未验证',p['price'],p['priceAsOf'],p['cross'],p['offer'],p['conditions'],p['feature'],p['after'],p['reason'],p['url']]
+            writer.writerow(["'"+s if re.match(r'^\s*[=+@-]',s) else s for s in line])
+    return out.getvalue().encode('utf-8-sig')
+
+def snapshots():
+    return [read(f) for f in sorted(DATA.glob('????-??-??/snapshot.json'))]
+
+def generate(rows,check=False):
+    need(rows,'没有可用快照')
+    ref=inputs()
+    seen=set()
+    for n,r in enumerate(rows):
+        d=date.fromisoformat(r['date'])
+        need(r['folder']=='data/'+d.isoformat() and (not n or r['date']>rows[n-1]['date']),'快照日期异常')
+        need(len(r['items'])==len(ref) and r['changes']==compare(rows[:n],r),'变化记录不可复现')
+        imgs=set()
+        for p,prod in zip(r['items'],ref):
+            need(all(p[k]==prod[k] for k in IDENTITY),'配置与快照不一致，请勿混用不同项目')
+            for k in (*TEXT,'reason'):clean(p[k])
+            need(p['valid']==sum(len(s) for s in p['verified'].values()),'状态计数错误')
+            for v in VIEWS:
+                if '默认' in p['verified'][v]:need(set(DEFAULT)<=p['images'][v].keys(),'缺少合格默认图')
+                if '交互后' in p['verified'][v]:need('交互后' in p['images'][v],'缺少合格交互图')
+                imgs.update(p['images'][v].values())
+            imgs.update(a['path'] for a in p['support'])
+        need(r['count']==len(imgs) and r['valid']==sum(p['valid'] for p in r['items']),'采集计数错误')
+        for src in imgs-seen:
+            need(IMAGE_NAME.fullmatch(src) and not (SITE/src).is_symlink(),'证据地址异常')
+            blob=(SITE/src).read_bytes()
+            need(blob[8:12]==b'WEBP' and digest(blob)==Path(src).stem,'证据缺失或哈希变化')
+        seen.update(imgs)
+        for filename,content in [('snapshot.json',encode(r)),('log.csv',log(r))]:
+            dest=SITE/r['folder']/filename
+            if check:need(dest.read_bytes()==content,'日期快照或日志与记录不符')
+            else:put(dest,content)
+    db=calendar(date.fromisoformat(rows[0]['date']),int(rows[-1]['date'][:4])+2)
+    db['runs']=rows
+    if [x['sku'] for x in ref]==['50711497015471','53982942134561','50774691184938','44876079530041']:db['imageLayout']='p16'
+    raw=json.dumps(db,ensure_ascii=False,separators=(',',':'),sort_keys=True).replace('<','\\u003c').replace('>','\\u003e')
+    version=digest(raw.encode())[:16]
+    body=('window.P16_LOAD("'+version+'",'+raw+');\n').encode()
+    if check:
+        need(body==HISTORY.read_bytes(),'历史索引未刷新，请先 build')
+        need({x.relative_to(SITE).as_posix() for x in (SITE/'evidence').glob('*.webp')}==seen,'存在未被快照引用的图片')
+        for f in ['index.html','.nojekyll','assets/dashboard.css','assets/dashboard.js','assets/merach.svg','assets/icon.svg']:
+            need((SITE/f).is_file(),'缺少网页资源 '+f)
+    else:put(HISTORY,body)
+    print('记录',len(rows),'轮，最新',rows[-1]['date'],'合格',rows[-1]['valid'],'项，变动',len(rows[-1]['changes']),'条，证据共',len(seen),'张，版本',version)
+
+def main():
+    ap=argparse.ArgumentParser()
+    cmd=ap.add_subparsers(dest='op',required=True)
+    for op in ['check','build','due']:cmd.add_parser(op)
+    cmd.add_parser('draft').add_argument('folder',type=Path)
+    imp=cmd.add_parser('import-run')
+    imp.add_argument('record',type=Path)
+    imp.add_argument('--reviewed',action='store_true',help='已逐项核对站点、变体、文本与图片的公开范围')
+    args=ap.parse_args()
+    if args.op=='due':
+        print(json.dumps(due(datetime.now(TZ)),ensure_ascii=False));return
+    if args.op=='draft':
+        draft(args.folder.resolve());return
+    rows=snapshots()
+    if args.op=='import-run':
+        need(args.reviewed,'先核对证据、移除私人信息，复核后使用 --reviewed')
+        if rows:generate(rows,True)
+        row,pending=import_run(args.record.resolve(),rows)
+        for name,content in pending.values():put(SITE/name,content)
+        rows.append(row)
+    generate(rows,args.op=='check')
+
+if __name__=='__main__':
+    try:main()
+    except (KeyError,ValueError,TypeError,OSError) as exc:
+        sys.exit('未完成：'+str(exc))
