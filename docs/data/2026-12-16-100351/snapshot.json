@@ -1,0 +1,311 @@
+{
+  "date": "2026-12-16",
+  "time": "10:03:51",
+  "folder": "data/2026-12-16-100351",
+  "market": "US",
+  "currency": "USD",
+  "signed_in": false,
+  "browser": "Ego Lite",
+  "reasons": [
+    "手动采集"
+  ],
+  "items": [
+    {
+      "id": "MERACH",
+      "brand": "MERACH",
+      "model": "P16 Elite",
+      "role": "自家对照",
+      "url": "https://merachfit.com/products/all-in-one-angled-smith-machine-p16",
+      "sku": "50711497048239",
+      "spec": "Weight Stack · 2 × 145 lb",
+      "before": "Description",
+      "action": "SPEC",
+      "images": {
+        "390x844": {
+          "首屏": "evidence/b7d0ecd04c3609606b213b67d10e519512182099d3e28c4ed7a56b89d501e26d.webp",
+          "价格": "evidence/1e337ba6ca405973d18e2353e953d78f54d671667eae67837a4dcccdd2de4d29.webp",
+          "促销": "evidence/dfc2ca9a32b59593d6dc5d88aac0a441c49f8120be47169a93b57bfd9ed7ee73.webp",
+          "交互前": "evidence/a7ef89cf142c2052389990f777ec02494f54d35e31822a7dfc81f9095fe14226.webp",
+          "交互后": "evidence/c78c78430b23b782cbeea0785f6b22ab581f62a26e441ada0f11696f4f62061f.webp"
+        },
+        "1440x900": {
+          "首屏": "evidence/332ce782f01ea228cbd7a65e35ec1057373afa0440712ec0d8a19ea7b7008fdb.webp",
+          "价格": "evidence/999a03a51853e1daee7f2e967db5cbfdbbea3c5a0acd9fb00d105284b8242663.webp",
+          "促销": "evidence/754d1052f65b3592927e39d71e6dcd1f5d0f7b39816531b0db6e854c992aafa4.webp",
+          "交互前": "evidence/cf7caebea94f32279febb13b14254df9b033f26bc133ac7d775b5ad34bead719.webp",
+          "交互后": "evidence/8aebebee9b22be5cdb1df3a6469c75287cae061e9e5aeaa53f1e7814bb4e58d9.webp"
+        }
+      },
+      "verified": {
+        "390x844": [
+          "默认",
+          "交互后"
+        ],
+        "1440x900": [
+          "默认",
+          "交互后"
+        ]
+      },
+      "asof": "2026-12-16",
+      "support": [
+        {
+          "label": "切换规格后的价格差异",
+          "path": "evidence/f80f4d6ea2450d2658dd5b7e16fef94105308516a12c620a806622257cef8387.webp"
+        }
+      ],
+      "valid": 4,
+      "reason": "",
+      "price": "2,899.99",
+      "cross": "",
+      "offer": "满 $1,500 减 $100，满 $2,500 减 $150，满 $3,500 减 $200。另有两件赠品提示。",
+      "raw": "Bundle & Save More · Spend $1,500 Save $100 / $2,500 Save $150 / $3,500 Save $200 · Free Christmas Gifts · 2 Gifts will be auto-added to your cart",
+      "conditions": "组合购阶梯优惠。单独购买 Elite 是否减免未说明。$725.00 为 25% 首付。",
+      "feature": "双侧各 145 lb 配重块，合计 290 lb。0° / 7° 轨迹可切换，2:1 滑轮，31 档高度。",
+      "after": "SPEC 标注配重块每侧 145 lb，仅 Elite 有此配置。另列 2:1 滑轮、31 档高度及 11 箱发货。",
+      "popup": "",
+      "short": "阶梯满减，另有 2 件赠品",
+      "note": "手机从 PRO 切到 Elite，购买区为 $2,899.99，吸顶栏仍为 $2,299.99。直接进入 Elite 时两处一致。桌面购买浮条也与主价一致。",
+      "priceAsOf": "2026-12-16",
+      "priceRunId": "2026-12-16-100351"
+    },
+    {
+      "id": "FED",
+      "brand": "FED Fitness",
+      "model": "SH1 Pro",
+      "role": "竞品",
+      "url": "https://www.fedfitness.com/products/all-in-one-smith-machine-with-adjustable-bar-path",
+      "sku": "53982942167329",
+      "spec": "Weight Stack · 2 × 88 lb",
+      "before": "SH1 Strength Training Package",
+      "action": "View included products · 3 items",
+      "images": {
+        "390x844": {
+          "首屏": "evidence/015816d9abb06acd421e5d537d75308dd062038d4bfa6c77688fe4ca1b1690ea.webp",
+          "价格": "evidence/a825e5ec642070285e8f2e38e7cc204460c8624ef8e99e6e361d04d65d62d929.webp",
+          "促销": "evidence/a825e5ec642070285e8f2e38e7cc204460c8624ef8e99e6e361d04d65d62d929.webp",
+          "交互前": "evidence/3b58da59a53a8d28cf2beb8fbdccb93c78eb50ebc1619399b7c873ae1e2595b2.webp",
+          "交互后": "evidence/3fc5f83bb867b5e726c6af90c9873023acae542b950f8110aecc1379d7061d69.webp"
+        },
+        "1440x900": {
+          "首屏": "evidence/34e81c5078c877c0267e4f91b54770bc1c860499b90d63410a5d1823cb43afd4.webp",
+          "价格": "evidence/78c6204376091f0d481656fa383dc8ffa9e156b3015db3bc1031694c910dabe9.webp",
+          "促销": "evidence/04c9ce41ff73ebf978ceeef62b7a631f2e51ed487b78b7cfc20af002197656fd.webp",
+          "交互前": "evidence/68858dae737878bfe2e671ba195c01bebe3b4e277aa2adca32bde571f469f86f.webp",
+          "交互后": "evidence/e7039ee1bd0feb877fb39cbd4e6b69af8ad5948ad4d527160bbfe6c23a9ce61e.webp"
+        }
+      },
+      "verified": {
+        "390x844": [
+          "默认",
+          "交互后"
+        ],
+        "1440x900": [
+          "默认",
+          "交互后"
+        ]
+      },
+      "asof": "2026-12-16",
+      "support": [
+        {
+          "label": "桌面配重与滑轮比",
+          "path": "evidence/105e0921d48ac73dda71213c2e070af9269da6b75e7a2a9847c0f3835c054331.webp"
+        },
+        {
+          "label": "手机首屏复核",
+          "path": "evidence/a0616d920ce38b5ae3134d624d40a3e482823740ed9af67340fce1b704565d6b.webp"
+        }
+      ],
+      "valid": 4,
+      "reason": "",
+      "price": "2,999.99",
+      "cross": "",
+      "offer": "12 月 12–15 日，用码 FEDMC10，页面展示 $2,699.99，标注 10% OFF。",
+      "raw": "🎄XMAS EARLY ACCESS · DEC 12–15 · $2,699.99 USD · 10% OFF · COPY CODE FEDMC10",
+      "conditions": "适用价格取自 SH1 Pro 单机优惠栏，未在结账页核销。页面未说明三件套餐可使用该码。",
+      "feature": "0° 垂直与 7° 倾斜轨迹可切换，滑轮比 1:1。双侧各 88 lb 配重块，共 176 lb（80 kg），可加挂 2 英寸奥片。",
+      "after": "明细列出 SH1 Pro 单机 $2,999.99、WB7 可调训练凳 $269.99 和 230 lb 奥片套装 $539.99，各 1 件，合计 $3,809.97。",
+      "popup": "",
+      "short": "用码展示 $2,699.99",
+      "note": "手机首屏的客服浮标遮住部分标价，滚动后能读全。桌面底栏显示 SH1 Pro 与 $2,999.99。采集时美东、美西仍为 12 月 15 日，优惠截止时区未标明。",
+      "priceAsOf": "2026-12-16",
+      "priceRunId": "2026-12-16-100351"
+    },
+    {
+      "id": "Mikolo",
+      "brand": "Mikolo",
+      "model": "ANUBIS 2.0 Ultimate",
+      "role": "竞品",
+      "url": "https://gym-mikolo.com/products/anubis™-2-0-ultimate-smith-machine-functional-trainer-with-dual-weight-stacks",
+      "sku": "50557764829482",
+      "spec": "Ultimate · Black · Machine Only",
+      "before": "Machine Only",
+      "action": "Machine with Upgraded Weight Stacks",
+      "images": {
+        "390x844": {
+          "首屏": "evidence/c094df0896d88bbaea9b90a5ea264c0823f3f7b96aee1755e83519970be3ace9.webp",
+          "价格": "evidence/cfab2323432f1b6a7311610148f212aeaa438bba843d735affab8390c37d052e.webp",
+          "促销": "evidence/7b66e8c4f00ceab441b093732081f46daaaf103f458da1d8294b66c6916b1e40.webp",
+          "交互前": "evidence/acebf4f4abd6abf1c48aac8ec4d1aeaa38ded3e3c662fcd6176049022c4884f6.webp",
+          "交互后": "evidence/2088053f5284e9621ca716b2dffd511c48740ddeb89186ac755ba4ef73056ab2.webp"
+        },
+        "1440x900": {
+          "首屏": "evidence/218ee55b10e0358550cfddab7a05fbd7c3274038812c77b61448969a94333c33.webp",
+          "价格": "evidence/0d8165208c4f00402f02b019c5ab514a53e6d339564a4757cc2f099617f6ec41.webp",
+          "促销": "evidence/e9e224118347e132a368eed1efff8fceb21cfbb34e0665f770e840098b85eeb2.webp",
+          "交互前": "evidence/a045bb6d54173a66d3cc19d9cb39dd278f1a6fc9f4458eeac5dc63cc1d3577af.webp",
+          "交互后": "evidence/0f135886791754e9ab5a1774f595980af5a48ba0afdfecc74da4dd5c3d20d5d4.webp"
+        }
+      },
+      "verified": {
+        "390x844": [
+          "默认",
+          "交互后"
+        ],
+        "1440x900": [
+          "默认",
+          "交互后"
+        ]
+      },
+      "asof": "2026-12-16",
+      "support": [],
+      "valid": 4,
+      "reason": "",
+      "price": "2,999.99",
+      "cross": "",
+      "offer": "黑、黄两色 15% OFF，$2,550 起，12 月 8–27 日，页面称结账时自动应用。",
+      "raw": "MIKOLO CHRISTMAS SALE · 15% OFF — From $2,550 · Black & Yellow | Auto-applied at checkout · Dec 8 – Dec 27",
+      "conditions": "From 是活动起价，未核实所选黑色单机的实付。",
+      "feature": "双配重块每侧标配 175 lb，2:1 滑轮，33 档拉索位置。",
+      "after": "选择升级配重，Package 和标价同步切换，$2,999.99 变为 $3,499.99（+$500）。切回单机恢复原价。",
+      "popup": "",
+      "short": "黑黄两色 15% OFF，$2,550 起",
+      "note": "黑色单机数量 1，升级配重后两端均加 $500，切回原价。桌面升级主图标注 120 lb 加装套件。活动的 $2,550 为起价。",
+      "priceAsOf": "2026-12-16",
+      "priceRunId": "2026-12-16-100351"
+    },
+    {
+      "id": "Major",
+      "brand": "Major Fitness",
+      "model": "Heritage B17",
+      "role": "竞品",
+      "url": "https://www.majorfitness.com/products/heritage-series-b17-all-in-one-functional-trainer-with-smith-machine",
+      "sku": "44876079530041",
+      "spec": "Tactical Black · 单机",
+      "before": "单机及套餐卡",
+      "action": "Package Designer",
+      "images": {
+        "390x844": {
+          "首屏": "evidence/3e0cfa8681baf740a952932ed314907e5f81d4cbbba162c1203e30a5b21be25f.webp",
+          "价格": "evidence/eee096976ac2320d2804bb6817ec6101c48ca8410d70d161e85702260ae32418.webp",
+          "促销": "evidence/ac9ce92d5d28d821982d764f4d569346ead930bcf82ab1a69130496b7750d025.webp",
+          "交互前": "evidence/ac9ce92d5d28d821982d764f4d569346ead930bcf82ab1a69130496b7750d025.webp",
+          "交互后": "evidence/2b6460b6de1b1f02797b94235d38388deff48d20e4982080777063c73a9a70b6.webp"
+        },
+        "1440x900": {
+          "首屏": "evidence/9a9a428ee069ea3cd5386ddcfeed880280c40cfc7398f5bf271817c10d20c38f.webp",
+          "价格": "evidence/fdc37f0d2a6d056935584773b30332fa8b29f899f4981e4f5328816b87541046.webp",
+          "促销": "evidence/7214285e599c2ab26033d81e1845a74aa1811e003698f6a553d95adef6786835.webp",
+          "交互前": "evidence/7214285e599c2ab26033d81e1845a74aa1811e003698f6a553d95adef6786835.webp",
+          "交互后": "evidence/e8ea2cccfc64133b3a928443edafa71dfc83528252bc30b674312f1fa88d4892.webp"
+        }
+      },
+      "verified": {
+        "390x844": [
+          "默认",
+          "交互后"
+        ],
+        "1440x900": [
+          "默认",
+          "交互后"
+        ]
+      },
+      "asof": "2026-12-16",
+      "support": [
+        {
+          "label": "手机查看全部配件",
+          "path": "evidence/dfc07ff22fecfcca883953bd92eb1e5d4301a105eafe9f48ab02dd159d48c692.webp"
+        }
+      ],
+      "valid": 4,
+      "reason": "",
+      "price": "3,999.99",
+      "cross": "4,199.99",
+      "offer": "划线价 $4,199.99，现价已减 $200。满 $2,500 赠盲盒，另有双倍积分。",
+      "raw": "Save $200 on the B17 · Free Mystery Box on orders $2,500+. Earn 2X Reward Points this Christmas.",
+      "conditions": "不重复减 $200。套餐配置器中 $5,320.96 是组合价，划线 $5,959.96，页面写省 $639。",
+      "feature": "内置双配重，1:1 与 2:1 滑轮比可切换。",
+      "after": "配置器列出预选的训练凳、杠铃片、杠铃杆和组合价。未点击 Confirm。",
+      "popup": "",
+      "short": "已减 $200，满 $2,500 赠盲盒",
+      "note": "手机预览要滚动才能看全三项勾选。套餐比单机多 $1,320.97。上方卖点写每侧可扩展至 260 lb，下方写总阻力 260 lb，标准配重待核。",
+      "priceAsOf": "2026-12-16",
+      "priceRunId": "2026-12-16-100351"
+    }
+  ],
+  "valid": 16,
+  "issues": [],
+  "changes": [],
+  "runId": "2026-12-16-100351",
+  "mode": "手动采集",
+  "count": 41,
+  "review": {
+    "date": "2026-12-16",
+    "skus": [
+      "50711497048239",
+      "53982942167329",
+      "50557764829482",
+      "44876079530041"
+    ],
+    "summary": "四款单机标价与 12 月 15 日相同。P16 Elite 为 $2,899.99，比 SH1 Pro 和 ANUBIS 各低 $100，比 B17 低 $1,100。",
+    "pricing": "P16 的单机标价有优势。若 FEDMC10 适用，SH1 Pro 展示价比 P16 标价低 $200。Mikolo 的 $2,550 是活动起价，黑色单机实付待核。各款配重、滑轮比不同，标价不能直接代表训练阻力。",
+    "nextCheck": "本轮采集时美东、美西仍是 12 月 15 日。下次核对 FED 的 12–15 日优惠是否撤下或续期、P16 单机能否享受阶梯优惠，以及 Mikolo 黑色单机是否明确标出折后价。",
+    "experience": [
+      {
+        "id": "MERACH",
+        "topic": "切换到 Elite 后，吸顶栏少显示 $600",
+        "view": "390x844",
+        "image": "切换规格后的价格差异",
+        "observed": "手机从 PRO 切到 Elite，主价更新至 $2,899.99，吸顶栏仍显示 $2,299.99。直接打开 Elite 链接时，两处均为 $2,899.99。",
+        "suggestion": "让选中的版本同时更新主图、吸顶栏和购买区。把版本选择移到全款下方，标清 PRO 需挂片、Elite 每侧自带 145 lb，并列出实时升级差价。将 $725 首付与全款分开标注。"
+      },
+      {
+        "id": "FED",
+        "topic": "保留套餐明细，避免浮标遮住标价",
+        "view": "390x844",
+        "image": "首屏",
+        "observed": "两次手机首屏的客服入口都遮住部分标价，滚动后能同时看清 $2,999.99、用码价和配重选项。点开三件套餐可核对 SH1 Pro、训练凳和杠铃片各自的价格。",
+        "suggestion": "P16 可以在套餐合计旁提供“查看所含商品”，逐项列出型号、数量和小计。让客服入口避开主价、选项和购买按钮。"
+      },
+      {
+        "id": "Mikolo",
+        "topic": "选配前就能看见加价",
+        "view": "1440x900",
+        "image": "交互前",
+        "observed": "黑色单机数量 1。点第四张套餐缩略图，主图出现 120 lb 配重套件，选中框和包名同步更新，主价从 $2,999.99 变为 $3,499.99。切回后恢复原价。",
+        "suggestion": "把“加装 120 lb，另加 $500”这样的信息写在对应选项旁。让顾客在点选前看到差异，选中后可一键返回单机。"
+      },
+      {
+        "id": "Major",
+        "topic": "让用户在确认前看清三件选配",
+        "view": "390x844",
+        "image": "交互后",
+        "observed": "B17 单机 $3,999.99，套餐预览为 $5,320.96。手机上要滚动才能看全默认勾选的凳、片和杆，底部操作按钮始终可见。",
+        "suggestion": "在购买按钮旁显示已选件数、相对单机加价和合计。点开后可逐件取消，并保留清晰的“仅买单机”入口。"
+      }
+    ],
+    "channels": [
+      {
+        "platform": "Amazon",
+        "status": "待用户截图",
+        "listing": "B0HFXKWHNF",
+        "note": "仅有候选编号。本轮未收到同款 Elite 单机的用户截图，无法核实在售状态、卖家和价格。"
+      },
+      {
+        "platform": "Walmart",
+        "status": "暂未售卖",
+        "listing": "",
+        "note": "据此前反馈暂未售卖，未收到本轮新截图。没有可比报价。"
+      }
+    ]
+  }
+}
